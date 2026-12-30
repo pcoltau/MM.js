@@ -58,3 +58,8 @@ test("fireworks skip panel margins during drawing and erasing", () => {
 		[{ left: 358, right: 365, top: 595, bottom: 599 }], () => assert.fail("panel overwritten"), () => 0);
 	advance(5);
 });
+
+test("fireworks preserve ordinary frames but discard a suspended tab's backlog", () => {
+	assert.equal(context.fireworkFrameMs(16.7), 16.7);
+	assert.equal(context.fireworkFrameMs(600000), 100);
+});

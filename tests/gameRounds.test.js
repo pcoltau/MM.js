@@ -332,6 +332,8 @@ test("final fade keeps statistics until blackout and blocks early award dismissa
 	m.press("SPACE");
 	assert.equal(m.exits, 0);
 	m.tick(252);
+	m.press("SHIFT", "CTRL", "ALT");
+	assert.equal(m.exits, 0);
 	m.press("ESCAPE");
 	assert.equal(m.exits, 1);
 });

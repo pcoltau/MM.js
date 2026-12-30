@@ -87,7 +87,7 @@ Retested the supplied executable in DOSBox and played the same one-round Surviva
 
 [gameEndStats.js](gameEndStats.js) follows GAME.PAS and ENDSTATS.PAS. Apply start order before collecting tied leaders from overall totals. Compare hit percentages before rounding and count zero shots as 0%. [Award tests](tests/gameEndStats.test.js) cover the DOSBox result, negative leaders, rounding and panel geometry. [Round tests](tests/gameRounds.test.js) cover fades, dismissal and restart.
 
-StartFireWorks uses 15 launches of eight sparks, four pixel patterns and seven colour ramps. The browser accumulates 5 ms simulation steps and draws the latest result each frame. Tests check launch, burst, fade, relaunch and panel exclusion. The visual comparison used 640×480 in DOSBox and 800×600 in the browser. Random sequences, frame timing and VGA colour conversion can differ. Individual trajectories were not matched frame by frame.
+StartFireWorks uses 15 launches of eight sparks, four pixel patterns and seven colour ramps. The browser accumulates 5 ms simulation steps and draws the latest result each frame. It processes at most 100 ms per frame so a suspended tab resumes without replaying the entire pause. Tests check launch, burst, fade, relaunch and panel exclusion. The visual comparison used 640×480 in DOSBox and 800×600 in the browser. Random sequences, frame timing and VGA colour conversion can differ. Individual trajectories were not matched frame by frame.
 
 ## Approved original behaviours
 

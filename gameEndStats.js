@@ -137,12 +137,18 @@ function createFireworks(maxX, maxY, boxes, pixel, random = Math.random) {
 	};
 }
 
+// A resumed tab may deliver minutes of elapsed time. Only animate the
+// most recent 100 ms so the next key can dismiss the screen promptly.
+function fireworkFrameMs(ms) {
+	return Math.min(ms, 100);
+}
+
 function createEndStatsScreen(assets) {
 	const container = new createjs.Container();
 	const c = GameColors;
 	let advance;
 	container.visible = false;
-	return { container, show, hide, tick: ms => advance(ms) };
+	return { container, show, hide, tick: ms => advance(fireworkFrameMs(ms)) };
 
 	function hide() {
 		container.visible = false;
