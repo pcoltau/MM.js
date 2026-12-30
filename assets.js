@@ -32,6 +32,12 @@ gameEngine.assets = [{
     id: "menuback.pcx",
     src: "gfx/menuback.png"
 }, {
+    id: "l_arrow.pcx",
+    src: "gfx/l_arrow.png"
+}, {
+    id: "r_arrow.pcx",
+    src: "gfx/r_arrow.png"
+}, {
     id: "frame.pcx",
     src: "gfx/frame.png"
 }, {

@@ -75,16 +75,18 @@ test("ammunition stacks to 99 but packs cannot partially fit", () => {
 	assert.equal(p.weaponList.length, 2);
 	assert.equal(p.weaponList[1].ammo, 99);
 	p.weaponList[1].ammo = 97;
-	rejected(p, buyItem, largeMortar, "full");
+	assert.equal(buyItem(p, largeMortar).price, 1500);
+	assert.equal(p.weaponList[1].ammo, 97);
+	assert.equal(p.overallStats.profit, 15500);
 });
 
-test("each sale refunds half the unit price including the last round", () => {
+test("last round refunds the shifted weapon or the old final slot", () => {
 	const p = player();
 	buyItem(p, largeMortar);
 	buyItem(p, missile);
 	p.currentWep = 2;
-	for (let i = 0; i < 3; i++) assert.equal(sellItem(p, largeMortar).price, 250);
-	assert.equal(p.overallStats.profit, 18450);
+	for (const price of [250, 250, 400]) assert.equal(sellItem(p, largeMortar).price, price);
+	assert.equal(p.overallStats.profit, 18600);
 	assert.equal(p.currentWep, 1);
 	assert.equal(p.weaponList[1].weaponIndex, 2);
 	rejected(p, sellItem, largeMortar, "not-owned");
@@ -199,13 +201,15 @@ test("a repair restores half the missing points rounded down and is consumed", (
 	assert.equal(getInventoryEntries(p).includes(repair), false);
 });
 
-test("missing armour and ineffective repairs never charge the player", () => {
+test("repair charges at one missing point but skips full or absent armour", () => {
 	const p = player();
 	rejected(p, buyItem, repair, "needs-armour");
 	buyItem(p, light);
 	rejected(p, buyItem, repair, "no-repair-needed");
 	p.armour--;
-	rejected(p, buyItem, repair, "no-repair-needed");
+	assert.equal(buyItem(p, repair).price, 500);
+	assert.equal(p.armour, 199);
+	assert.equal(p.overallStats.profit, 18000);
 });
 
 test("repair affordability uses the current armour price", () => {
@@ -223,4 +227,14 @@ test("inventory lists weapons, armour, shield and parachutes in display order", 
 	const [mortar, ...purchases] = getInventoryEntries(p);
 	assert.equal(mortar.definition.name, "Mortar");
 	assert.deepEqual(purchases, [largeMortar, missile, light, shield, parachute]);
+});
+
+test("zero durability with a retained armour tier permits shield and repair", () => {
+	const p = player();
+	buyItem(p, light);
+	p.armour = 0;
+	assert.equal(buyItem(p, shield).ok, true);
+	assert.equal(canLeaveShop(p), true);
+	assert.equal(buyItem(p, repair).ok, true);
+	assert.equal(p.armour, 100);
 });

@@ -50,7 +50,7 @@ function createShopTransactions({ wepList, itemList }) {
 		return { ok: false, reason };
 	}
 
-	function buyItem(player, entry) {
+	function buyItem(player, entry, waitForWarning = false) {
 		if (!shopEntries.includes(entry)) return reject("not-for-sale");
 		const price = getPurchasePrice(player, entry);
 		if (price > player.overallStats.profit) return reject("insufficient-funds");
@@ -60,7 +60,11 @@ function createShopTransactions({ wepList, itemList }) {
 			case "weapon": {
 				const slot = weaponSlot(player, entry);
 				const ammo = entry.definition.qua + (slot < 0 ? 0 : player.weaponList[slot].ammo);
-				if (ammo > 99) return reject("full");
+				// IncAmmo calls FilledMsg but leaves BuyItem's Succes flag set.
+				if (ammo > 99) {
+					if (waitForWarning) return { warning: "full" };
+					break;
+				}
 				if (slot >= 0) {
 					player.weaponList[slot].ammo = ammo;
 				} else {
@@ -94,7 +98,7 @@ function createShopTransactions({ wepList, itemList }) {
 			case "repair": {
 				if (!equipped) return reject("needs-armour");
 				const restored = Math.floor((equipped.definition.arm - player.armour) / 2);
-				if (restored <= 0) return reject("no-repair-needed");
+				if (player.armour >= equipped.definition.arm) return reject("no-repair-needed");
 				player.armour += restored;
 				break;
 			}
@@ -106,8 +110,7 @@ function createShopTransactions({ wepList, itemList }) {
 
 	function sellItem(player, entry) {
 		if (!getInventoryEntries(player).includes(entry)) return reject("not-owned");
-		// Price the original weapon or remaining armour before changing inventory.
-		const price = getResalePrice(player, entry);
+		let price = getResalePrice(player, entry);
 		switch (entry.kind) {
 			case "weapon": {
 				const slot = weaponSlot(player, entry);
@@ -116,6 +119,9 @@ function createShopTransactions({ wepList, itemList }) {
 				weapon.ammo--;
 				if (weapon.ammo === 0) {
 					player.weaponList.splice(slot, 1);
+					// RemoveWep shifts before pricing. The last Pascal slot retains its old data.
+					const shifted = player.weaponList[slot];
+					if (shifted) price = getResalePrice(player, weapons[shifted.weaponIndex]);
 					if (slot <= player.currentWep) player.currentWep--;
 				}
 				break;

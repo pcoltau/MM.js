@@ -1,7 +1,6 @@
 "use strict";
 
 function createPlayerNamesDialog(assets, onDone) {
-	// TODO: Prevent key input while fading out.
 
 	let playerIndex = 0;
 	let playerName = "";
@@ -41,7 +40,7 @@ function createPlayerNamesDialog(assets, onDone) {
 
 //		OutTextXY(x[1]+7,y[1]+17,str+'_');
 		playerNameText = outTextXYAsText(GameColors.WHITE, "", x1 + 7, y1 + 17, "left", GameColors.BLACK);
-	    playerNameText.shadow = new createjs.Shadow(GameColors.BLACK, 1, 1, 0);
+	    playerNameText.shadow = new createjs.Shadow(GameColors.BLACK, 2, 2, 0);
 		updatePlayerNameText();
 		dialogContainer.addChild(playerNameText);
 
@@ -75,19 +74,12 @@ function createPlayerNamesDialog(assets, onDone) {
     }
 
     function onKeyPress(stage, key) {
-    	if (playerName.length < 18) {
-    		// Note: Pressed keys do not always translate to the values defined in "Keys", so we use Strings and chatCodeAt instead.
-	    	if ((key >= "a".charCodeAt(0) && key <= "z".charCodeAt(0)) ||
-	    		(key >= "A".charCodeAt(0) && key <= "Z".charCodeAt(0)) ||
-	    		(key >= "0".charCodeAt(0) && key <= "9".charCodeAt(0)) ||
-	    		key === " ".charCodeAt(0) || 
-	    		key === ".".charCodeAt(0) || 
-	    		key === "-".charCodeAt(0)) {
-	    		let chr = String.fromCharCode(key);
-	    		playerName += chr;
-	    		updatePlayerNameText();
-			}
-    	}
+		// GAMESET.PAS accepts the six Danish letters encoded in DOS code page 850.
+		const character = String.fromCharCode(key);
+		if (playerName.length < 18 && /^[A-Za-z0-9 .\u00e6\u00c6\u00f8\u00d8\u00e5\u00c5]$/.test(character)) {
+			playerName += character;
+			updatePlayerNameText();
+		}
         if (key === Keys.ENTER && playerName.length > 0) {
         	onDone(playerName);
         }

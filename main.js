@@ -48,8 +48,8 @@ gameEngine.onInit = function onInit(stage, assets, context) {
 
     // FadingLayer is just a black layer put on top of the stage content. The alpha channel then controls the fading in/out.
     game.fadingLayer = new createjs.Shape();
-    game.fadingLayer.graphics.beginFill("black").drawRect(0, 0, GET_MAX_X, GET_MAX_Y).endFill();
-    game.fadingLayer.cache(0, 0, GET_MAX_X, GET_MAX_Y);
+    game.fadingLayer.graphics.beginFill("black").drawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT).endFill();
+    game.fadingLayer.cache(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     stage.addChild(game.fadingLayer);
     if (!game.fadingEnabled) {
         game.fadingLayer.alpha = 0;
@@ -109,7 +109,10 @@ gameEngine.onTick = function onTick(stage, deltaInSeconds) {
     // The ticker starts before the asset loader calls onInit.
     if (!game.fadingLayer) return;
 
-    let fadingDuration = 0.4;
+    function enterRunning() {
+        game.currentTransition = Transitions.running;
+        game[game.currentState]?.onVisible?.();
+    }
     if (!game.fadingEnabled && (game.currentTransition === Transitions.fadeIn || game.currentTransition === Transitions.fadeOut)) {
         game.fadingLayer.alpha = 0;
         if (game.currentTransition === Transitions.fadeOut) {
@@ -135,17 +138,17 @@ gameEngine.onTick = function onTick(stage, deltaInSeconds) {
             }
             break;
         case Transitions.fadeIn:
-            let decrement = deltaInSeconds / fadingDuration; 
+            let decrement = deltaInSeconds * 1000 / FADE_IN_MS;
             if (game.fadingLayer.alpha - decrement > 0) {
                 game.fadingLayer.alpha -= decrement;
             }
             else {
                 game.fadingLayer.alpha = 0;
-                game.currentTransition = Transitions.running;
+                enterRunning();
             }
             break;
         case Transitions.fadeOut:
-            let increment = deltaInSeconds / fadingDuration; 
+            let increment = deltaInSeconds * 1000 / FADE_OUT_MS;
             if (game.fadingLayer.alpha + increment < 1) {
                 game.fadingLayer.alpha += increment;
             }
@@ -172,7 +175,7 @@ gameEngine.onTick = function onTick(stage, deltaInSeconds) {
             game.currentTransition = Transitions.fadeIn;
             break;
         case Transitions.preRunning:
-            game.currentTransition = Transitions.running;
+            enterRunning();
             break;
     }
 
@@ -203,7 +206,7 @@ gameEngine.onTick = function onTick(stage, deltaInSeconds) {
 }
 
 gameEngine.onKeyDown = function onKeyDown(stage, key) {
-    if (game.currentState) {
+    if (game.currentState && game.currentTransition === Transitions.running) {
         let currentObj = game[game.currentState];
         if (currentObj?.onKeyDown) {
             currentObj.onKeyDown(stage, key);
@@ -212,7 +215,7 @@ gameEngine.onKeyDown = function onKeyDown(stage, key) {
 }
 
 gameEngine.onKeyUp = function onKeyUp(stage, key) {
-    if (game.currentState) {
+    if (game.currentState && game.currentTransition === Transitions.running) {
         let currentObj = game[game.currentState];
         if (currentObj?.onKeyUp) {
             currentObj.onKeyUp(stage, key);
@@ -221,7 +224,7 @@ gameEngine.onKeyUp = function onKeyUp(stage, key) {
 }
 
 gameEngine.onKeyPress = function onKeyPress(stage, key) {
-    if (game.currentState) {
+    if (game.currentState && game.currentTransition === Transitions.running) {
         let currentObj = game[game.currentState];
         if (currentObj?.onKeyPress) {
             currentObj.onKeyPress(stage, key);

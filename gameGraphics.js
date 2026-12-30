@@ -415,8 +415,14 @@ function createGameGraphics(assets, weapons, context, options) {
 	}
 
 	function updateWeaponNameAndAmmoText(player) {
-		let weaponName = weapons[player.weaponList[player.currentWep].weaponIndex].name;
-		weaponNameText.text = weaponName;
+		const weapon = weapons[player.weaponList[player.currentWep].weaponIndex];
+		weaponNameText.text = weapon.name;
+		if (weapon.class === "guiding") {
+			showGuidance();
+			updateGuidance(50);
+		} else {
+			hideGuidance();
+		}
 		updateWeaponAmmoText(player);
 	}
 
@@ -671,7 +677,7 @@ PX := PList[P].PosX;
 	}
 
 	function showRoundSign(roundNumber) {
-		roundNumberText.text = "R O U N D  " + roundNumber;
+		roundNumberText.text = "R O U N D  " + String(roundNumber).padStart(2, " ");
 		roundSign.visible = true;
 	}
 
@@ -940,8 +946,10 @@ PX := PList[P].PosX;
 			let rowY = box.y1 + 23 + 20 * (i + 1);
 			outTextXY(roundStatsContainer, GameColors.WHITE, row.rank + ".", box.x1 + 23, rowY, "left", GameColors.BLACK);
 			outTextXY(roundStatsContainer, row.color, row.name, box.x1 + 56, rowY, "left", GameColors.BLACK);
+			if (!row.started) continue;
 			drawDamageBar(box.x1 + 207, box.y1 + 24 + 20 * (i + 1), row.barLength, row.color, row.secColor);
 			outTextXY(roundStatsContainer, GameColors.WHITE, row.percentText, box.x1 + 214 + row.barLength, rowY, "left");
+			if (!row.complete) continue;
 			outTextXY(roundStatsContainer, GameColors.WHITE, row.damageText, box.x1 + 380, rowY);
 			outTextXY(roundStatsContainer, GameColors.WHITE, row.damPerShotText, box.x1 + 452, rowY);
 			outTextXY(roundStatsContainer, GameColors.WHITE, row.headshotsText, box.x1 + 532, rowY);

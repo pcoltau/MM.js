@@ -81,10 +81,13 @@ test("unprotected fall applies damage only on landing and draws the final positi
 	const target = tank(100, { posY: 40, armour: 100, shield: true });
 	const { tick, graphics, sounds, events } = fire([tank(20), target], [[250]]);
 	assert.equal(target.power, 1000);
-	tick(2000);
+	// 109 steps move 59.95 pixels. Step 110 reaches 101.05, rounded to 101.
+	tick(436);
+	assert.equal(target.power, 1000);
+	tick(4);
 	assert.equal(target.power, 800);
 	assert.equal(target.shield, false);
-	assert.deepEqual(graphics.lastPosition, [100, 100]);
+	assert.deepEqual(graphics.lastPosition, [100, 101]);
 	assert.deepEqual(sounds, [[150, 5]]);
 	tick(100);
 	assert.equal(events.at(-1), "done 2");
@@ -141,4 +144,14 @@ test("leaps count separately and zero delay advances on the next tick", () => {
 	assert.equal(target.armour, 25);
 	assert.equal(shooter.roundStats.shots, 2);
 	assert.equal(shooter.roundStats.misses, 1);
+});
+
+test("exact armour depletion leaves the tier in place but removes the shield", () => {
+	const target = tank(100, { armour: 750, armourment: 3, shield: true });
+	const { tick } = fire([tank(20), target], [[105], [95]]);
+	tick(1000);
+	assert.equal(target.armour, 0);
+	assert.equal(target.armourment, 3);
+	assert.equal(target.shield, false);
+	assert.equal(target.power, 1000);
 });

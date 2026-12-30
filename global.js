@@ -7,6 +7,10 @@ let GET_MAX_Y = SCREEN_HEIGHT - 1;
 let SCREEN_WIDTH_CENTER = Math.floor(GET_MAX_X / 2);
 let SCREEN_HEIGHT_CENTER = Math.floor(GET_MAX_Y / 2);
 
+// IMG_FADE.PAS at speed 1, including FadeOut's final black palette check.
+const FADE_OUT_MS = 64 * 3;
+const FADE_IN_MS = 63 * 4;
+
 let ArmourTypes = {
   NoArmour: 0,
   Light: 1,

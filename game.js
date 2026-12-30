@@ -33,7 +33,7 @@ function createGame(catalogue, onExit, assets, context, config) {
 	let currentRound = 1;
 	let livePlayers = 0;
 
-	let blinkingArrowSpeed = 0.2; // approximate value - the value in MM (0.1) seems too fast, and is semi CPU dependent
+	const arrowHiddenMs = 50, arrowVisibleMs = 100;
 	let blinkingArrowCounter = 0;
 	let blinkingArrowVisible = false;
 
@@ -57,11 +57,20 @@ function createGame(catalogue, onExit, assets, context, config) {
 	);
 	gameGraphics.container.addChild(shop.container);
 
+	const fading = getConfigBool(config, "Fading", true);
+	let fade = null;
+	let curtain;
+	if (fading) {
+		curtain = barAsShape(GameColors.BLACK, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+		curtain.alpha = 0;
+		gameGraphics.container.addChild(curtain);
+	}
+
 	return {
 		container: gameGraphics.container,
         onKeyDown: onKeyDown,
 		onTick: onTick,
-		onShow: onShow,
+		onShow, onVisible,
 		initGame: initGame
 	}
 
@@ -70,9 +79,11 @@ function createGame(catalogue, onExit, assets, context, config) {
 		currentPlayerIndex = 0;
 		roundStatsScreen.hide();
 		gameGraphics.clearGameImage();
+		setRandomPlayerPositions(pList);
 		landTop = gameGraphics.generateLand();
+		placeTanksOnLand(pList, landTop);
 		gameGraphics.drawLand(landTop);
-		wind = noWind ? 0 : Math.floor(Math.random() * 41) - 20;
+		if (currentRound === 1) wind = noWind ? 0 : Math.floor(Math.random() * 41) - 20;
 		gameGraphics.updateWind(wind);
 
 		if (shouldShufflePlayers && currentRound === 1) {
@@ -80,16 +91,24 @@ function createGame(catalogue, onExit, assets, context, config) {
 		}
 		let currentPlayer = pList[currentPlayerIndex];
 		gameGraphics.updateOverviewAfterCurrentPlayerChange(currentPlayer);
-		setRandomPlayerPositions(pList, landTop);
 		showAllTanks();
-		gameGraphics.showRoundSign(currentRound)
+	}
+
+	function onVisible() {
+		gameGraphics.showRoundSign(currentRound);
 	}
 
     function onKeyDown(stage, key) {
+		// DOS ReadKey does not queue standalone modifiers or lock keys.
+		// The engine still tracks held Shift for fine adjustments.
+		if (fade || !key || [Keys.SHIFT, Keys.CTRL, Keys.ALT, Keys.LEFT_META, Keys.RIGHT_META,
+			Keys.CAPS_LOCK, Keys.NUM_LOCK, Keys.SCROLL_LOCK].includes(key)) return;
 		let currentPlayer = pList[currentPlayerIndex];
 		switch (currentState) {
 			case States.SHOW_ROUND_NUMBER:
 				gameGraphics.hideRoundSign();
+				blinkingArrowCounter = 0;
+				setCurrentTankArrowVisibility(false);
 				currentState = States.PLAYER_READY;
 				break;
 			case States.PLAYER_READY:
@@ -105,6 +124,9 @@ function createGame(catalogue, onExit, assets, context, config) {
 				handleSelectingWeapon(currentPlayer, key);
 				break;
 			}
+			case States.CANNON_FIRED:
+				firedCannon.onKeyDown(key);
+				break;
 			case States.SHOP:
 				shop.onKeyDown(stage, key);
 				break;
@@ -119,20 +141,15 @@ function createGame(catalogue, onExit, assets, context, config) {
 		switch (key) {
 			case Keys.LEFT_ARROW: 
 			case Keys.NUMPAD_4:
-				currentPlayer.angle += (gameEngine.isKeyDown[Keys.SHIFT] || key === Keys.NUMPAD_4) ? Math.PI/180 : Math.PI/45;
-				if (currentPlayer.angle > Math.PI) {
-					currentPlayer.angle = 0;
-				}
-				gameGraphics.updateCannonAngleAndText(currentPlayer);
-				break;
 			case Keys.RIGHT_ARROW:
-			case Keys.NUMPAD_6:
-				currentPlayer.angle -= (gameEngine.isKeyDown[Keys.SHIFT] || key === Keys.NUMPAD_6) ? Math.PI/180 : Math.PI/45;
-				if (currentPlayer.angle < 0) {
-					currentPlayer.angle = Math.PI;
-				}
+			case Keys.NUMPAD_6: {
+				const left = key === Keys.LEFT_ARROW || key === Keys.NUMPAD_4;
+				const fine = gameEngine.isKeyDown[Keys.SHIFT] || key === Keys.NUMPAD_4 || key === Keys.NUMPAD_6;
+				const degrees = Math.round(currentPlayer.angle * 180 / Math.PI) + (left ? 1 : -1) * (fine ? 1 : 4);
+				currentPlayer.angle = degrees > 180 ? 0 : degrees < 0 ? Math.PI : degrees * Math.PI / 180;
 				gameGraphics.updateCannonAngleAndText(currentPlayer);
 				break;
+			}
 			case Keys.UP_ARROW:
 			case Keys.NUMPAD_8:
 				currentPlayer.power += (gameEngine.isKeyDown[Keys.SHIFT] || key === Keys.NUMPAD_8) ? 1 : 25;
@@ -186,6 +203,7 @@ function createGame(catalogue, onExit, assets, context, config) {
 				currentState = States.CANNON_FIRED;
 				let currentWeapon = wepList[currentPlayer.weaponList[currentPlayer.currentWep].weaponIndex];
 				firedCannon = fireCannon(currentWeapon, pList, currentPlayerIndex, wind, landTop, gameGraphics, fireCannonDone, {
+					playSound: soundOn ? playGameSound : null,
 					fastShot: fastShot,
 					tracers: tracers,
 					traceColorAsTank: traceColorAsTank
@@ -233,31 +251,32 @@ function createGame(catalogue, onExit, assets, context, config) {
 	}
 
 	function switchToNextPlayer() {
+		blinkingArrowCounter = 0;
 		setCurrentTankArrowVisibility(false);
 		do {
 			currentPlayerIndex++;
 			if (currentPlayerIndex === pList.length) {
 				currentPlayerIndex = 0;
+				advanceWind();
 			}
-		} while (pList[currentPlayerIndex].maxPower <= 0)
-		let currentPlayer = pList[currentPlayerIndex];
-		gameGraphics.updateOverviewAfterCurrentPlayerChange(currentPlayer);
-
-		if (!noWind) {
-			wind += Math.floor(Math.random() * 11) - 5;
-			if (wind < -20) {
-				wind -= (wind + 20) * 2;
-			}
-			if (wind > 20) {
-				wind -= (wind - 20) * 2;
-			}
-			gameGraphics.updateWind(wind);
-		}
-
+		} while (pList[currentPlayerIndex].maxPower <= 0);
+		gameGraphics.updateOverviewAfterCurrentPlayerChange(pList[currentPlayerIndex]);
 		currentState = States.PLAYER_READY;
 	}
 
+	function advanceWind() {
+		if (noWind) return;
+		wind += Math.floor(Math.random() * 11) - 5;
+		if (wind < -20) wind = -40 - wind;
+		if (wind > 20) wind = 40 - wind;
+		gameGraphics.updateWind(wind);
+	}
+
 	function onTick(stage, deltaInSeconds) {
+		if (fade) {
+			advanceFade(deltaInSeconds * 1000);
+			return;
+		}
 		switch (currentState) {
 			case States.PLAYER_READY:
 			    handleBlinkingArrow(deltaInSeconds);
@@ -275,19 +294,11 @@ function createGame(catalogue, onExit, assets, context, config) {
 	}
 
 	function handleBlinkingArrow(deltaInSeconds) {
-		blinkingArrowCounter += deltaInSeconds;
-		if (blinkingArrowVisible) {
-			if (blinkingArrowCounter >= blinkingArrowSpeed) {
-				blinkingArrowCounter = 0;
-				setCurrentTankArrowVisibility(false);
-			}
-		}
-		else {
-			if (blinkingArrowCounter >= blinkingArrowSpeed / 2) {
-				blinkingArrowCounter = 0;
-				setCurrentTankArrowVisibility(true);
-			}
-		}
+		blinkingArrowCounter += deltaInSeconds * 1000;
+		// DRAWING.PAS BlinkArrow hides for 50 ms, then shows for 100 ms.
+		blinkingArrowCounter %= arrowHiddenMs + arrowVisibleMs;
+		const visible = blinkingArrowCounter >= arrowHiddenMs;
+		if (blinkingArrowVisible !== visible) setCurrentTankArrowVisibility(visible);
 	}
 
 	function setCurrentTankArrowVisibility(visible) {
@@ -347,7 +358,7 @@ function createGame(catalogue, onExit, assets, context, config) {
 		return player;
 	}
 
-	function setRandomPlayerPositions(players, landTop) {
+	function setRandomPlayerPositions(players) {
 		let averagePlayerSpace = Math.floor(GET_MAX_X / (players.length * 2));
 		let n = 0;
 		let ok = false
@@ -366,10 +377,13 @@ function createGame(catalogue, onExit, assets, context, config) {
 				} while (!ok && n < 100);
 			}
 		} while (!ok || n === 100);
+	}
+
+	function placeTanksOnLand(players, landTop) {
 
 		for (let i = 0; i < players.length; ++i) {
 			let posY = landTop[players[i].posX];
-			posY = (posY === GET_MAX_Y - 18) ? posY - 2 : posY - 1;
+			posY = (currentRound > 1 && posY === GET_MAX_Y - 18) ? posY - 2 : posY - 1;
 			players[i].posY = posY;
 
 			gameGraphics.updateTankPosition(players[i].color, players[i].posX, players[i].posY);
@@ -386,19 +400,6 @@ function createGame(catalogue, onExit, assets, context, config) {
 			let playerMem = players[m];
 			players[m] = players[n];
 			players[n] = playerMem;
-		}
-	}
-
-	function shuffleIndices(list) {
-		for (let i = 0; i < list.length; ++i) {
-			let m = Math.floor(Math.random() * list.length);
-			let n;
-			do {
-				n = Math.floor(Math.random() * list.length);
-			} while (n === m);
-			let mem = list[m];
-			list[m] = list[n];
-			list[n] = mem;
 		}
 	}
 
@@ -424,6 +425,8 @@ function createGame(catalogue, onExit, assets, context, config) {
 		livePlayers = playersLeft;
 		endingShot = null;
 		if (livePlayers < 2) {
+			// ChangePlayer advances once even on the final shot of the round.
+			if (currentPlayerIndex === pList.length - 1) advanceWind();
 			showRoundStats();
 		}
 		else {
@@ -433,44 +436,69 @@ function createGame(catalogue, onExit, assets, context, config) {
 
 	function showRoundStats() {
 		currentState = States.SHOW_ROUND_STATS;
-		roundStatsScreen.show(pList, currentRound, gameSettings.winCon, economyFactor, onRoundStatsDone, currentRound >= gameSettings.numRounds);
+		roundStatsScreen.show(pList, currentRound, gameSettings.winCon, economyFactor, onRoundStatsDone);
+	}
+
+	// IMG_FADE.PAS: FadeOut(1) has 64 three-ms steps and FadeIn(1) has 63 four-ms steps.
+	function changeRoundScreen(swap, onVisible) {
+		if (!fading) {
+			swap();
+			onVisible();
+			return;
+		}
+		fade = { elapsed: 0, swap, onVisible };
+	}
+
+	function advanceFade(ms) {
+		fade.elapsed += ms;
+		if (fade.elapsed < FADE_OUT_MS) {
+			curtain.alpha = fade.elapsed / FADE_OUT_MS;
+			return;
+		}
+		if (fade.swap) {
+			fade.swap();
+			fade.swap = null;
+		}
+		curtain.alpha = Math.max(0, 1 - (fade.elapsed - FADE_OUT_MS) / FADE_IN_MS);
+		if (curtain.alpha === 0) {
+			const finish = fade.onVisible;
+			fade = null;
+			finish();
+		}
 	}
 
 	function onRoundStatsDone() {
-		roundStatsScreen.hide();
+		applyStartOrder();
 		if (currentRound >= gameSettings.numRounds) {
 			onExit();
 			return;
 		}
-		applyStartOrder();
-		currentState = States.SHOP;
-		shop.show(pList, onShopDone);
+		changeRoundScreen(() => {
+			roundStatsScreen.hide();
+			currentState = States.SHOP;
+			shop.showFrame();
+		}, () => shop.show(pList, onShopDone));
 	}
 
 	function onShopDone() {
-		currentRound++;
-		resetPlayersForNewRound();
-		currentState = States.SHOW_ROUND_NUMBER;
-		onShow();
+		changeRoundScreen(() => {
+			shop.hide();
+			currentRound++;
+			resetPlayersForNewRound();
+			currentState = States.SHOW_ROUND_NUMBER;
+			onShow();
+		}, onVisible);
 	}
 
 	function applyStartOrder() {
-		let roundOrder = roundStatsScreen.getRoundOrder();
-		if (!roundOrder || roundOrder.length === 0) {
-			return;
+		// SHOWSTAT.PAS swaps the current list, not the ranking list.
+		if (startOrder === 3) {
+			shufflePlayers(pList);
+		} else if (startOrder === 1 || startOrder === 2) {
+			const order = roundStatsScreen.getRoundOrder();
+			if (startOrder === 1) order.reverse();
+			pList = order.map(index => pList[index]);
 		}
-		let order = roundOrder.slice();
-		if (startOrder === 1) {
-			order.reverse();
-		}
-		else if (startOrder === 3) {
-			shuffleIndices(order);
-		}
-		let newList = [];
-		for (let i = 0; i < order.length; ++i) {
-			newList.push(pList[order[i]]);
-		}
-		pList = newList;
 	}
 
 	function resetPlayersForNewRound() {

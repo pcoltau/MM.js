@@ -20,9 +20,9 @@ function createRoundStatsScreen(gameGraphics) {
 	let currentView = "primary";
 	let barsAnimated = false;
 	let animating = false;
-	let animationProgress = 1;
+	let elapsedMs = 0;
+	const pendingKeys = [];
 	let onDone = null;
-	let exitHint;
 
 	return {
 		onShow: onShow,
@@ -33,8 +33,7 @@ function createRoundStatsScreen(gameGraphics) {
 		getRoundOrder: getRoundOrder
 	};
 
-	function show(statsPlayers, round, winConIndex, economyFactor, onExit, finalRound) {
-		exitHint = finalRound ? "return to menu" : "visit shop";
+	function show(statsPlayers, round, winConIndex, economyFactor, onExit) {
 		players = statsPlayers || [];
 		roundNumber = round || 1;
 		winCon = (winConIndex || 0) + 1;
@@ -44,7 +43,8 @@ function createRoundStatsScreen(gameGraphics) {
 		currentView = "primary";
 		barsAnimated = false;
 		animating = false;
-		animationProgress = 1;
+		elapsedMs = 0;
+		pendingKeys.length = 0;
 		applyRoundTotals();
 		sortLists();
 		calcIncome();
@@ -64,13 +64,17 @@ function createRoundStatsScreen(gameGraphics) {
 		if (!isVisible) {
 			return;
 		}
+		if (animating) {
+			if (key === Keys.SPACE || key === Keys.ESCAPE) pendingKeys.push(key);
+			return;
+		}
 		switch (key) {
 			case Keys.SPACE:
 				if (currentView === "primary") {
 					currentView = "secondary";
-					animationProgress = barsAnimated ? 1 : 0;
+					elapsedMs = barsAnimated ? Infinity : 0;
 					animating = !barsAnimated;
-					showSecondary(animationProgress);
+					showSecondary();
 				}
 				else {
 					currentView = "primary";
@@ -90,12 +94,8 @@ function createRoundStatsScreen(gameGraphics) {
 		if (!isVisible || !animating) {
 			return;
 		}
-		animationProgress = Math.min(1, animationProgress + deltaInSeconds * 2);
-		showSecondary(animationProgress);
-		if (animationProgress >= 1) {
-			animating = false;
-			barsAnimated = true;
-		}
+		elapsedMs += deltaInSeconds * 1000;
+		showSecondary();
 	}
 
 	function getRoundOrder() {
@@ -131,7 +131,7 @@ function createRoundStatsScreen(gameGraphics) {
 		let overallSecScores = [];
 		for (let i = 0; i < playersCount; ++i) {
 			overallScores[i] = players[i].overallStats.points;
-			overallSecScores[i] = getScore(players[i].overallStats, winCon);
+			overallSecScores[i] = winCon === 1 ? overallScores[i] : getScore(players[i].overallStats, winCon);
 		}
 		let sortedOverall = buildSortedList(playersCount, overallScores, overallSecScores);
 		overallList = sortedOverall.list;
@@ -174,10 +174,11 @@ function createRoundStatsScreen(gameGraphics) {
 			if (scores[b] !== scores[a]) {
 				return scores[b] - scores[a];
 			}
-			if (secScores) {
+			if (secScores && secScores[b] !== secScores[a]) {
 				return secScores[b] - secScores[a];
 			}
-			return 0;
+			// Pascal inserts each new player before earlier players with the same score.
+			return b - a;
 		});
 
 		let rankList = [];
@@ -252,7 +253,7 @@ function createRoundStatsScreen(gameGraphics) {
 			if (economy === 4) {
 				factor = 8;
 			}
-			roundStats.profit = Math.floor((base * factor) / 2);
+			roundStats.profit = Math.trunc((base * factor) / 2);
 			players[i].overallStats.profit += roundStats.profit;
 		}
 	}
@@ -279,27 +280,37 @@ function createRoundStatsScreen(gameGraphics) {
 		gameGraphics.showRoundStatsPrimary(buildPrimaryViewModel());
 	}
 
-	function showSecondary(progress) {
-		gameGraphics.showRoundStatsSecondary(buildSecondaryViewModel(progress));
+	function showSecondary() {
+		// DrawSecStats runs each bar from 0 through Fa inclusive, then reads keys.
+		const clock = { remaining: Math.floor(elapsedMs) };
+		gameGraphics.showRoundStatsSecondary(buildSecondaryViewModel(clock));
+		if (animating && clock.remaining >= 0) {
+			animating = false;
+			barsAnimated = true;
+			for (const key of pendingKeys.splice(0)) {
+				onKeyDown(null, key);
+				if (key === Keys.ESCAPE) break;
+			}
+		}
 	}
 
 	function buildPrimaryViewModel() {
 		return {
 			roundTitle: "S T A T I S T I C S   F O R   R O U N D   " + roundNumber,
 			overallTitle: "O V E R A L L   S T A T I S T I C S",
-			hintText: "Press space for next statistics or ESC to " + exitHint + ".",
+			hintText: "Press space for next statistics or ESC to continue game.",
 			roundRows: buildPrimaryRows(true),
 			overallRows: buildPrimaryRows(false)
 		};
 	}
 
-	function buildSecondaryViewModel(progress) {
+	function buildSecondaryViewModel(clock) {
 		return {
 			roundTitle: "S T A T I S T I C S   F O R   R O U N D   " + roundNumber,
 			overallTitle: "O V E R A L L   S T A T I S T I C S",
-			hintText: "Press space for previous statistics or ESC to " + exitHint + ".",
-			roundRows: buildSecondaryRows(true, progress),
-			overallRows: buildSecondaryRows(false, progress)
+			hintText: "Press space for previous statistics or ESC to continue game.",
+			roundRows: buildSecondaryRows(true, clock),
+			overallRows: buildSecondaryRows(false, clock)
 		};
 	}
 
@@ -333,7 +344,7 @@ function createRoundStatsScreen(gameGraphics) {
 		return rows;
 	}
 
-	function buildSecondaryRows(isRound, progress) {
+	function buildSecondaryRows(isRound, clock) {
 		let statsList = isRound ? roundList : overallList;
 		let ranks = isRound ? rankListRound : rankListOverall;
 		let totalDam = isRound ? totalDamRound : totalDamOverall;
@@ -346,7 +357,10 @@ function createRoundStatsScreen(gameGraphics) {
 			let stats = isRound ? player.roundStats : player.overallStats;
 			let total = totalDam[i];
 			let maxLen = maxDam === 0 ? 0 : Math.round((total / maxDam) * 126);
-			let length = Math.round(maxLen * progress);
+			const started = clock.remaining >= 0;
+			const length = Math.max(0, Math.min(maxLen, clock.remaining));
+			clock.remaining -= maxLen + 1;
+			const complete = clock.remaining >= 0;
 			let percent = totalSum === 0 ? 0 : Math.round(((length * maxDam) / 1.26) / totalSum);
 			let damPerShot = stats.shots === 0 ? "   0.00" : makeSpaces((total / stats.shots).toFixed(2), 7);
 			rows.push({
@@ -354,6 +368,7 @@ function createRoundStatsScreen(gameGraphics) {
 				name: player.name,
 				color: player.color,
 				secColor: player.secColor,
+				started, complete,
 				barLength: length,
 				percentText: percent + "%",
 				damageText: makeSpaces(total, 6),
