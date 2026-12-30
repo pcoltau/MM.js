@@ -99,7 +99,10 @@ function createGame(catalogue, onExit, assets, context, config) {
 	}
 
     function onKeyDown(stage, key) {
-		if (fade) return;
+		// DOS ReadKey does not queue standalone modifiers or lock keys.
+		// The engine still tracks held Shift for fine adjustments.
+		if (fade || !key || [Keys.SHIFT, Keys.CTRL, Keys.ALT, Keys.LEFT_META, Keys.RIGHT_META,
+			Keys.CAPS_LOCK, Keys.NUM_LOCK, Keys.SCROLL_LOCK].includes(key)) return;
 		let currentPlayer = pList[currentPlayerIndex];
 		switch (currentState) {
 			case States.SHOW_ROUND_NUMBER:
