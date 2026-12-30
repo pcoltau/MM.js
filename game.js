@@ -23,7 +23,8 @@ function createGame(catalogue, onExit, assets, context, config) {
 		CANNON_FIRED: 4,
 		ENDING_SHOT: 5,
 		SHOW_ROUND_STATS: 6,
-		SHOP: 7
+		SHOP: 7,
+		SHOW_END_STATS: 8
 	} 
 	let currentState = States.SHOW_ROUND_NUMBER;
 
@@ -56,6 +57,8 @@ function createGame(catalogue, onExit, assets, context, config) {
 		soundOn ? playGameSound : undefined
 	);
 	gameGraphics.container.addChild(shop.container);
+	const endStats = createEndStatsScreen(assets);
+	gameGraphics.container.addChild(endStats.container);
 
 	const fading = getConfigBool(config, "Fading", true);
 	let fade = null;
@@ -78,6 +81,7 @@ function createGame(catalogue, onExit, assets, context, config) {
 		livePlayers = pList.length;
 		currentPlayerIndex = 0;
 		roundStatsScreen.hide();
+		endStats.hide();
 		gameGraphics.clearGameImage();
 		setRandomPlayerPositions(pList);
 		landTop = gameGraphics.generateLand();
@@ -129,6 +133,9 @@ function createGame(catalogue, onExit, assets, context, config) {
 				break;
 			case States.SHOP:
 				shop.onKeyDown(stage, key);
+				break;
+			case States.SHOW_END_STATS:
+				onExit();
 				break;
 			case States.SHOW_ROUND_STATS: {
 				roundStatsScreen.onKeyDown(stage, key);
@@ -286,6 +293,9 @@ function createGame(catalogue, onExit, assets, context, config) {
 				break;
 			case States.ENDING_SHOT:
 				endingShot.onTick(stage, deltaInSeconds);
+				break;
+			case States.SHOW_END_STATS:
+				endStats.tick(deltaInSeconds * 1000);
 				break;
 			case States.SHOW_ROUND_STATS:
 				roundStatsScreen.onTick(stage, deltaInSeconds);
@@ -470,7 +480,11 @@ function createGame(catalogue, onExit, assets, context, config) {
 	function onRoundStatsDone() {
 		applyStartOrder();
 		if (currentRound >= gameSettings.numRounds) {
-			onExit();
+			changeRoundScreen(() => {
+				roundStatsScreen.hide();
+				currentState = States.SHOW_END_STATS;
+				endStats.show(pList);
+			}, () => {});
 			return;
 		}
 		changeRoundScreen(() => {

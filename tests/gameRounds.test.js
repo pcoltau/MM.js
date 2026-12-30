@@ -10,9 +10,12 @@ function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {
 	for (const file of ["lib/keyboard-codes", "colors", "global", "gameFCannon", "gameEndShot",
 		"gameShowStats", "gameShopTransactions", "gameShop", "game"]) load(file + ".js");
 	const state = { signs: [], shields: new Map(), exits: 0 };
+	const end = { container: {}, hide() { state.awards = null; }, show(players) { state.awards = players; },
+		tick(ms) { state.fireworks = ms; } };
+	context.createEndStatsScreen = () => end;
 	const shop = { container: {}, clear() { state.view = null; }, draw(view) { state.view = view; } };
 	const graphics = {
-		container: { addChild(child) { assert.ok(child === shop.container || child === state.curtain); } },
+		container: { addChild(child) { assert.ok(child === end.container || child === shop.container || child === state.curtain); } },
 		generateLand: () => Array(800).fill(fixture.height ?? 300),
 		isGround: (x, y) => y >= (fixture.height ?? 300),
 		showRoundSign(n) { state.signs.push(n); },
@@ -152,10 +155,16 @@ test("final statistics skip shopping and a second match starts fresh", () => {
 	m.finishRound();
 	assert.match(m.stats.hintText, /next statistics or ESC to continue game/);
 	m.press("ESCAPE");
+	assert.equal(m.exits, 0);
+	assert.ok(m.awards);
+	m.tick(15);
+	assert.equal(m.fireworks, 15);
+	m.press("SPACE");
 	assert.equal(m.exits, 1);
 	assert.equal(m.shop.visible, false);
 	assert.equal(m.view, undefined);
 	m.start();
+	assert.equal(m.awards, null);
 	m.finishRound();
 	assert.equal(m.stats.roundTitle.endsWith(" 1"), true);
 	assert.equal(m.player.overallStats.shots, 1);
@@ -184,6 +193,11 @@ test("damaged armour carries into the second shop and a repair survives into rou
 	assert.equal(m.player.name, "Bob");
 	m.finishRound();
 	m.press("ESCAPE");
+	assert.equal(m.exits, 0);
+	assert.ok(m.awards);
+	m.tick(15);
+	assert.equal(m.fireworks, 15);
+	m.press("SPACE");
 	assert.equal(m.exits, 1);
 	assert.equal(m.shop.visible, false);
 });
@@ -304,4 +318,22 @@ test("bottom-edge placement uses different offsets in SetupGame and SetNewRound"
 	m.finishRound();
 	m.press("ESCAPE", "ESCAPE", "KEY_Y");
 	assert.equal(m.player.posY, 579);
+});
+
+test("final fade keeps statistics until blackout and blocks early award dismissal", () => {
+	const m = match(1, 1, true);
+	m.finishRound();
+	m.press("ESCAPE");
+	m.tick(191);
+	assert.ok(m.stats);
+	m.tick(1);
+	assert.equal(m.stats, null);
+	assert.ok(m.awards);
+	m.press("SPACE");
+	assert.equal(m.exits, 0);
+	m.tick(252);
+	m.press("SHIFT", "CTRL", "ALT");
+	assert.equal(m.exits, 0);
+	m.press("ESCAPE");
+	assert.equal(m.exits, 1);
 });

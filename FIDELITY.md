@@ -81,6 +81,14 @@ DOSBox and the browser used the same temporary configuration with four players, 
 
 In a separate DOSBox match, choose three players, two rounds and Most Frags. Have the first two players eliminate themselves as above. The original displayed a blank name, an invalid name and 27759 shots in the round table. This is one observation, not a reproducible numeric target. SHOWSTAT.PAS SortLists compares negative scores against zero-filled slots without an explicit upper bound. This may explain the corrupted rows. Preserve signed frag counts, including negative leaders, and sort only real player records. Never reproduce out-of-bounds access. The existing bounded JavaScript sort already does this. [Statistics tests](tests/gameShowStats.test.js) check that two self-hits leave all three names, shot counts, signed totals, ranks and payouts intact. The separate secondary tie question remains open.
 
+### Endgame awards and fireworks
+
+Retested the supplied executable in DOSBox and played the same one-round Survival match in the browser with fixed initial order. Player a fired a zero-power Mortar at 89 degrees, finishing with -1 frag. Escape from statistics skipped the shop in both games. Player b won with “1 points” and took Assassin with zero frags. Mayhem (zero damage) and Sniper (0%) listed a then b. Moving sparks appeared around the panels. Space returned to the main menu in both runs.
+
+[gameEndStats.js](gameEndStats.js) follows GAME.PAS and ENDSTATS.PAS. Apply start order before collecting tied leaders from overall totals. Compare hit percentages before rounding and count zero shots as 0%. [Award tests](tests/gameEndStats.test.js) cover the DOSBox result, negative leaders, rounding and panel geometry. [Round tests](tests/gameRounds.test.js) cover fades, dismissal and restart.
+
+StartFireWorks uses 15 launches of eight sparks, four pixel patterns and seven colour ramps. The browser accumulates 5 ms simulation steps and draws the latest result each frame. It processes at most 100 ms per frame so a suspended tab resumes without replaying the entire pause. Tests check launch, burst, fade, relaunch and panel exclusion. The visual comparison used 640×480 in DOSBox and 800×600 in the browser. Random sequences, frame timing and VGA colour conversion can differ. Individual trajectories were not matched frame by frame.
+
 ## Approved original behaviours
 
 Preserve all four cases. Changing any of them requires a new decision. Source paths below are relative to [original-source](original-source/).
@@ -100,8 +108,6 @@ Preserve all four cases. Changing any of them requires a new decision. Source pa
 | --- | --- |
 | PROGRAM.PAS main loop, MENU.PAS ShowMenu, ABOUT.PAS ShowAbout | Menu wrapping and About text and dismissal correspond. Options and Quit only request a fade in main.js. Escape in menu.js does nothing. Pascal selects Quit and displays exit text. The Options screen is documented above. |
 | GAME.PAS StartGame | Escape calls ShowPause. The game controller has no equivalent. The DOSBox run established the menu and controls above. |
-
-GAME.PAS and ENDSTATS.PAS show awards and fireworks after final statistics. MM.js still returns directly to the menu.
 
 ### Gameplay differences
 
