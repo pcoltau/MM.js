@@ -13,6 +13,7 @@ let Transitions = {
 let game = {
      // These objects are expected to be on the form (* are optional): { container, onTick*, onKeyDown*, onKeyUp*, onKeyPress*, onShow* } 
     menuObj: null,
+    optionsObj: null,
     aboutObj: null,
     gameSetupObj: null,
     gameObj: null,
@@ -29,7 +30,25 @@ gameEngine.onInit = function onInit(stage, assets, context) {
     let typeList = readEncodedTypeFile(assets.getResult("type", true));
     let configList = readConfigFile(assets.getResult("config", false));
 
-    game.fadingEnabled = getConfigBool(configList, "Fading", true);
+    function resize(mode) {
+        setVideoMode(stage.canvas, mode);
+        if (game.fadingLayer) {
+            game.fadingLayer.graphics.clear().beginFill("black").drawRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT).endFill();
+            game.fadingLayer.cache(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+        }
+    }
+
+    game.optionsObj = createOptions(createOptionsGraphics(assets), configList, resize, applied => {
+        if (applied) {
+            game.fadingEnabled = configList.Fading;
+            // Each screen captures its dimensions and gameplay settings at construction.
+            createGameObjects(assets, 1);
+        }
+        game.currentTransition = Transitions.fadeOut;
+        game.nextState = "menuObj";
+    });
+    resize(configList.Resolution);
+    game.fadingEnabled = configList.Fading;
 
     createGameObjects(assets);
 
@@ -55,8 +74,14 @@ gameEngine.onInit = function onInit(stage, assets, context) {
         game.fadingLayer.alpha = 0;
     }
     
-    function createGameObjects(assets) {
-        game.menuObj = createMenu(onSelectMainMenuItem, assets);
+    function createGameObjects(assets, selection = 0) {
+        const previous = game.gameSetupObj?.getSettings();
+        if (previous) {
+            configList.Players = previous.numPlayers;
+            configList.Rounds = previous.numRounds;
+            configList.WinCondit = previous.winCon + 1;
+        }
+        game.menuObj = createMenu(onSelectMainMenuItem, assets, selection);
         game.aboutObj = createAbout(onExitAbout, assets);
         game.gameSetupObj = createGameSetup(onGameSetupDone, onExitGameSetup, assets, configList);
         game.gameObj = createGame({ wepList, itemList, typeList }, onExitGame, assets, context, configList);
@@ -69,7 +94,7 @@ gameEngine.onInit = function onInit(stage, assets, context) {
                     break;
                 case 1: // Options
                     game.currentTransition = Transitions.fadeOut;
-                    // TODO: set game.nextState based on selected item
+                    game.nextState = "optionsObj";
                     break;
                 case 2: // About
                     game.currentTransition = Transitions.showDialog;
