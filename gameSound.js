@@ -24,3 +24,9 @@ function enableGameAudio() {
 	if (!gameAudio) gameAudio = new AudioContext();
 	if (gameAudio.state === "suspended") gameAudio.resume();
 }
+
+function stopGameAudio() {
+	if (gameAudio) gameAudio.close();
+	gameAudio = undefined;
+	playGameSound.nextTime = 0;
+}

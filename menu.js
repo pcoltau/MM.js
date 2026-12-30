@@ -159,8 +159,23 @@ function createMenu(onSelect, assets, initialSelection = 0) {
                 onSelect(selectedItemIndex);
                 break;
             case Keys.ESCAPE:
-                // TODO: Implement quit.
+                onSelect(3);
                 break;
         }
     }
+}
+function createFarewell() {
+    const screen = new createjs.Container();
+    screen.addChild(barAsShape("#000", 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT));
+    const scale = SCREEN_WIDTH / 640;
+    function lineAt(row, message, color = "#aaa") {
+        const text = new createjs.Text(message, "13px monospace", color);
+        text.scaleX = text.scaleY = scale;
+        text.y = row * 16 * scale;
+        screen.addChild(text);
+    }
+    lineAt(0, "Thank you for playing Mortar Mayhem v1.0");
+    lineAt(1, "Official website: http://mortar.address.com");
+    lineAt(3, "Press any key to restart or close this tab to quit.", "#888");
+    return screen;
 }
