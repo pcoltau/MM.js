@@ -103,11 +103,14 @@ function createShopGraphics(assets, typeList) {
 		paragraph(101, y + 13, type.desc, 424);
 		showPCX(assets, foreground, item.img, 551, 401, 49, 49);
 		if (row.entry.kind === "weapon") {
-			label(610, 401, item.height + " mm");
-			label(610, 418, item.weight + " kg");
-			label(610, 435, item.diameter + " mm");
-			label(551, 462, "Warhead damage", c.BRIGHTGRAY);
-			paragraph(551, 478, shopDamageLabel(item.dam), 148);
+			label(610, 401, "Height", c.BRIGHTGRAY);
+			label(610, 413, item.height + " mm");
+			label(610, 428, "Weight", c.BRIGHTGRAY);
+			label(610, 440, item.weight + " kg");
+			label(551, 456, "Diameter", c.BRIGHTGRAY);
+			label(700, 456, item.diameter + " mm", c.WHITE, "right");
+			label(551, 477, "Warhead damage", c.BRIGHTGRAY);
+			paragraph(551, 491, shopDamageLabel(item.dam), 148);
 		} else if (row.entry.kind === "armour") {
 			label(551, 462, "Armour class", c.BRIGHTGRAY);
 			label(551, 478, item.arm);
@@ -119,7 +122,8 @@ function createShopGraphics(assets, typeList) {
 
 	function draw({ player, shop, inventory, buying, message, confirming }) {
 		foreground.removeAllChildren();
-		label(261, 68, player.name, player.color);
+		foreground.addChild(barAsShape(player.color, 261, 67, 270, 76));
+		label(278, 68, player.name);
 		label(540, 68, "$" + player.overallStats.profit, c.WHITE, "right");
 		drawRows(93, shop, buying);
 		drawRows(415, inventory, !buying);
