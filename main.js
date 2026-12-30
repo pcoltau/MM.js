@@ -106,6 +106,9 @@ gameEngine.onInit = function onInit(stage, assets, context) {
 }
 
 gameEngine.onTick = function onTick(stage, deltaInSeconds) {
+    // The ticker starts before the asset loader calls onInit.
+    if (!game.fadingLayer) return;
+
     let fadingDuration = 0.4;
     if (!game.fadingEnabled && (game.currentTransition === Transitions.fadeIn || game.currentTransition === Transitions.fadeOut)) {
         game.fadingLayer.alpha = 0;
@@ -202,7 +205,7 @@ gameEngine.onTick = function onTick(stage, deltaInSeconds) {
 gameEngine.onKeyDown = function onKeyDown(stage, key) {
     if (game.currentState) {
         let currentObj = game[game.currentState];
-        if (currentObj.onKeyDown) {
+        if (currentObj?.onKeyDown) {
             currentObj.onKeyDown(stage, key);
         }
     }
@@ -211,7 +214,7 @@ gameEngine.onKeyDown = function onKeyDown(stage, key) {
 gameEngine.onKeyUp = function onKeyUp(stage, key) {
     if (game.currentState) {
         let currentObj = game[game.currentState];
-        if (currentObj.onKeyUp) {
+        if (currentObj?.onKeyUp) {
             currentObj.onKeyUp(stage, key);
         }
     }
@@ -220,7 +223,7 @@ gameEngine.onKeyUp = function onKeyUp(stage, key) {
 gameEngine.onKeyPress = function onKeyPress(stage, key) {
     if (game.currentState) {
         let currentObj = game[game.currentState];
-        if (currentObj.onKeyPress) {
+        if (currentObj?.onKeyPress) {
             currentObj.onKeyPress(stage, key);
         }
     }

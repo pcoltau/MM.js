@@ -1,6 +1,26 @@
 "use strict";
 
+let shotAudio;
+
+function playShotSound(hz, durationMs) {
+	if (!shotAudio || shotAudio.state !== "running") return;
+	// Serialize the short PC speaker clicks when several dots bounce in one frame.
+	let start = Math.max(shotAudio.currentTime, playShotSound.nextTime || 0);
+	let stop = start + durationMs / 1000;
+	let oscillator = shotAudio.createOscillator();
+	let volume = shotAudio.createGain();
+	oscillator.type = "square";
+	oscillator.frequency.value = hz;
+	volume.gain.value = 0.05;
+	oscillator.connect(volume);
+	volume.connect(shotAudio.destination);
+	oscillator.start(start);
+	oscillator.stop(stop);
+	playShotSound.nextTime = stop;
+}
+
 function createGame(wepList, onExit, assets, context, config) {
+	let soundOn = getConfigBool(config, "SoundOn", true);
 	let noWind = getConfigBool(config, "NoWind", false);
 	let shouldShufflePlayers = getConfigBool(config, "FStartOrder", true); // FRoundRandom in MM
 	let startOrder = getConfigInt(config, "StartOrder", 1);
@@ -169,6 +189,10 @@ function createGame(wepList, onExit, assets, context, config) {
 				gameGraphics.updateWeaponNameAndAmmoText(currentPlayer);
 				break;
 			case Keys.SPACE:
+				if (soundOn && window.AudioContext) {
+					if (!shotAudio) shotAudio = new AudioContext();
+					if (shotAudio.state === "suspended") shotAudio.resume();
+				}
 				setCurrentTankArrowVisibility(false);
 				currentState = States.CANNON_FIRED;
 				let currentWeapon = wepList[currentPlayer.weaponList[currentPlayer.currentWep].weaponIndex];
@@ -445,7 +469,8 @@ function createGame(wepList, onExit, assets, context, config) {
 		gameGraphics.moveDirt(landTop, hole);
 		currentState = States.ENDING_SHOT;
 		endingShot = endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, shots, wind, wepList, endingShotDone, {
-			commentDelayMs: commentDelayMs
+			commentDelayMs: commentDelayMs,
+			playSound: soundOn ? playShotSound : null
 		});
 	}
 

@@ -1,8 +1,7 @@
 "use strict";
 
 function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, shots, wind, wepList, endingShotDone, options) {
-	let States = {FALLING: 0, EXPLODING: 1, SHOWING_COMMENT: 2};
-	let currentState = States.FALLING; 
+	let States = {FALLING: 0, EXPLODING: 1, SHOWING_COMMENT: 2, DONE: 3};
 
 	let milliSecondsBetweenFallMovement = 8;
 	let milliSecondsBetweenExplosionMovement = 10;
@@ -16,26 +15,22 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 
 	let playerWeapon = pList[currentPlayerIndex].weaponList[pList[currentPlayerIndex].currentWep];
 	let weaponInfo = wepList[playerWeapon.weaponIndex];
-	let leapCount = weaponInfo.leaps ? weaponInfo.leaps : 1;
+	let leapCount = shots[0].length;
 
 	let currentOtherPlayerIndex = 0;
 	let rank = 0;  
 	let killed = []; // players killed by this shot
-	let commentQueue = [];
-	let activeComment = null;
-	let commentDurationMs = options && options.commentDelayMs ? options.commentDelayMs : 2000;
-	let commentGenerated = [];
-
-	let initialState = calculateDamageAndCyclePlayers();
-	if (initialState !== null) {
-		currentState = initialState;
-	}
+	let pendingDamage;
+	let commentDurationMs = options?.commentDelayMs ?? 2000;
+	let playSound = options?.playSound ?? (() => {});
+	let currentState = resolvePlayers();
 
 	return {
 		onTick: onTick
 	}
 
 	function onTick(stage, deltaInSeconds) {
+		if (currentState === States.DONE) return;
 		timeCounter += deltaInSeconds * 1000;
 		let nextState = null;
 		switch (currentState) {
@@ -78,41 +73,20 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 		if (explosionDotObj.stoppedCount === explosionDotObj.dots.length) {
 			gameGraphics.clearExplodingTankContainer();
 			explosionDotObj = null;
-			advanceToNextPlayer();
-			// Explosion animation finished; move to comment playback.
-			return States.SHOWING_COMMENT;
+			return finishPlayer();
 		}
 		return null;
 	}
 
 	function tickShowingComment() {
-		if (!activeComment) {
-			if (!showNextCommentIfNeeded()) {
-				// No comments queued; continue player cycle.
-				return calculateDamageAndCyclePlayers();
-			}
-			return null;
-		}
-		if (timeCounter >= commentDurationMs) {
-			timeCounter = 0;
-			activeComment = null;
-			gameGraphics.hideComment();
-			if (commentQueue.length === 0) {
-				// Comment finished and queue empty; continue player cycle.
-				return calculateDamageAndCyclePlayers();
-			}
-		}
-		return null;
+		return timeCounter >= commentDurationMs ? finishPlayer() : null;
 	}
 
-	function showNextCommentIfNeeded() {
-		if (commentQueue.length === 0) {
-			return false;
-		}
-		activeComment = commentQueue.shift();
+	function finishPlayer() {
+		gameGraphics.hideComment();
 		timeCounter = 0;
-		gameGraphics.showComment(activeComment);
-		return true;
+		currentOtherPlayerIndex++;
+		return resolvePlayers();
 	}
 
 	function consumeTime(stepMs, shouldStopStep) {
@@ -158,16 +132,15 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 
 	function handleTankLanding(currentPlayer) {
 		currentPlayer.posX = Math.round(currentPlayer.posX);
-		currentPlayer.posY = Math.round(currentPlayer.posY);
-		// TODO: MakeSound(150,5);
-		// Landing ends fall; transition based on whether this tank died.
-		let nextState = killed[currentOtherPlayerIndex] ? States.EXPLODING : States.SHOWING_COMMENT;
+		currentPlayer.posY = landTop[currentPlayer.posX] - 2;
+		gameGraphics.updateTankPosition(currentPlayer.color, currentPlayer.posX, currentPlayer.posY);
+		playSound(150, 5);
 		gameGraphics.setTankParachuteVisibility(currentPlayer.color, false);
 		updateLandTopAround(currentPlayer.posX);
-		if (!killed[currentOtherPlayerIndex]) {
-			advanceToNextPlayer();
-		}
-		return nextState;
+		let state = applyDamage();
+		if (state !== null) return state;
+		currentOtherPlayerIndex++;
+		return resolvePlayers();
 	}
 
 	function updateLandTopAround(centerX) {
@@ -192,40 +165,43 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 		landTop[x] = yTop - pixels + 1;
 	}
 
-	function calculateDamageAndCyclePlayers() {
-		if (currentOtherPlayerIndex >= pList.length) {
-			finishShot();
-			return null;
-		}
-		let playerResult = null;
-		let shouldStopCycle = true;
-		let nextState = States.FALLING;
-		do {
-			playerResult = processPlayerForShot(currentOtherPlayerIndex);
-			shouldStopCycle = playerResult.shouldFall;
-			if (!shouldStopCycle) {
-				if (killed[currentOtherPlayerIndex]) {
-					shouldStopCycle = true;
-					nextState = States.EXPLODING;
-				}
-				else {
-					advanceToNextPlayer();
-				}
-			}
-		} while (!shouldStopCycle && currentOtherPlayerIndex < pList.length);
-		if (!shouldStopCycle) {
-			finishShot();
-			return null;
-		}
-		enterFallState(playerResult.deployParachute);
-		// Falling animation starts next for the current player.
-		return nextState;
-	}
+	// Fcannon.pas resolves each living tank completely before moving to the next.
+	function resolvePlayers() {
+		for (; currentOtherPlayerIndex < pList.length; currentOtherPlayerIndex++) {
+			let player = pList[currentOtherPlayerIndex];
+			if (player.maxPower <= 0) continue;
 
-	function finishShot() {
+			let blast = calculateExplosionDamage(currentOtherPlayerIndex, player);
+			let fall = calculateFallDamage(player, blast.lossexpall);
+			pendingDamage = { ...blast, lossfallall: fall.lossfallall };
+			if (fall.shouldFall) {
+				enterFallState(fall.deployParachute);
+				return States.FALLING;
+			}
+			let state = applyDamage();
+			if (state !== null) return state;
+		}
 		afterFallUpdateOfStats();
 		checkNoAmmo();
 		endingShotDone(livePlayers);
+		return States.DONE;
+	}
+
+	function applyDamage() {
+		let playerIndex = currentOtherPlayerIndex;
+		let { lossexpall, lossfallall, headshots } = pendingDamage;
+		decreasePower(playerIndex, lossexpall, lossfallall);
+		pList[currentPlayerIndex].roundStats.headshots += headshots;
+		updateRoundDamage(playerIndex, lossexpall, lossfallall);
+
+		let comment = buildComment(playerIndex, lossexpall, lossfallall, headshots);
+		if (comment) gameGraphics.showComment(comment);
+		if (pList[playerIndex].maxPower < 1) {
+			rank = Math.max(rank, livePlayers + 1);
+			killed[playerIndex] = true;
+			return States.EXPLODING;
+		}
+		return comment ? States.SHOWING_COMMENT : null;
 	}
 
 	function enterFallState(deployParachute) {
@@ -248,40 +224,6 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 		tankVx = 0;
 		tankVy = 0;
 		tankAy = 0.01;
-	}
-
-	function advanceToNextPlayer() {
-		currentOtherPlayerIndex++;
-	}
-
-	function processPlayerForShot(playerIndex) {
-		killed[playerIndex] = false;
-		let shouldFall = false;
-		let deployParachute = false;
-		let player = pList[playerIndex];
-		if (player.maxPower > 0) {
-			let explosionResult = calculateExplosionDamage(playerIndex, player);
-			let lossexpall = explosionResult.lossexpall;
-			let headshots = explosionResult.headshots;
-			let fallResult = calculateFallDamage(player, lossexpall);
-			let lossfallall = fallResult.lossfallall;
-			shouldFall = fallResult.shouldFall;
-			deployParachute = fallResult.deployParachute;
-			decreasePower(playerIndex, lossexpall, lossfallall, headshots);
-		 	pList[currentPlayerIndex].roundStats.headshots += headshots;
-			queueCommentIfNeeded(playerIndex, lossexpall, lossfallall, headshots);
-			if (player.maxPower < 1) {
-				if (rank < livePlayers + 1) {
-					rank = livePlayers + 1;
-				}
-				killed[playerIndex] = true;
-			}
-			updateRoundDamage(playerIndex, lossexpall, lossfallall);
-		}
-		return {
-			shouldFall: shouldFall,
-			deployParachute: deployParachute
-		};
 	}
 
 	function updateRoundDamage(playerIndex, lossexpall, lossfallall) {
@@ -323,7 +265,8 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 		let landTopY = landTop[Math.round(player.posX)];
 		if (player.posY < landTopY - 2) {
 			shouldFall = true;
-			if (player.parachutes === 0 || player.maxPower + player.armour - lossexpall <= 0) {
+			let protection = weaponInfo.class === "piercing" ? 0 : player.armour;
+			if (player.parachutes <= 0 || player.maxPower + protection - lossexpall <= 0) {
 				lossfallall = ((landTopY - 2) - player.posY) * 5;
 			}
 			else {
@@ -336,17 +279,6 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 			shouldFall: shouldFall,
 			deployParachute: deployParachute
 		};
-	}
-
-	function queueCommentIfNeeded(playerIndex, lossexpall, lossfallall, headshots) {
-		if (commentGenerated[playerIndex]) {
-			return;
-		}
-		let comment = buildComment(playerIndex, lossexpall, lossfallall, headshots);
-		if (comment) {
-			commentQueue.push(comment);
-			commentGenerated[playerIndex] = true;
-		}
 	}
 
 	function buildComment(playerIndex, lossexpall, lossfallall, headshots) {
@@ -490,7 +422,7 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 		return 1000 + weaponInfo.dam * 10;
 	}	
 
-	function decreasePower(playerIndex, lossexpall, lossfallall, headshots) {
+	function decreasePower(playerIndex, lossexpall, lossfallall) {
 		let player = pList[playerIndex];
 		let loss = lossexpall;
 		if (weaponInfo.class === "piercing") {
@@ -554,31 +486,20 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 			if (!dot.stopped) {
 				dot.vx += wind / 10000;
 				dot.vy += 0.01;
-				let bounced = false;
+				let previousBounces = dot.bounce;
 				if (dot.x + dot.vx > GET_MAX_X - 2 || dot.x + dot.vx < 2) {
 					dot.vx *= -0.5;
-					bounced = true;
-					if (dot.bounce < 1) {
-						// TODO: MakeSound(200, 1)
-					}
 					dot.bounce++;
 				}
 				if (dot.y + dot.vy > GET_MAX_Y - 19 || dot.y + dot.vy < 18) {
 					dot.vy *= -0.5;
-					bounced = true;
-					if (dot.bounce < 1) {
-						// TODO: MakeSound(200, 1)
-					}
 					dot.bounce++;
 				}
 				while (landTop[Math.round(dot.x + dot.vx)] - 1 < Math.round(dot.y + dot.vy) && dot.bounce < 2) {
 					dot.vy *= -0.5;
-					bounced = true;
-					if (dot.bounce < 1) {
-						// TODO: MakeSound(200, 1)
-					}
 					dot.bounce++;
 				}
+				if (previousBounces === 0 && dot.bounce > 0) playSound(200, 1);
 				if (dot.bounce > 1) {
 					dot.stopped = true;
 					dot.shape.visible = false;
