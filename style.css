@@ -15,7 +15,7 @@ body {
 
 #mm-canvas {
     display: block;
-    /* Keep the native 800 x 600 drawing buffer and scale it down as a unit. */
+    /* Default until the saved video mode is loaded. */
     width: min(800px, 100vw, 133.333333vh);
     height: auto;
     margin: auto;

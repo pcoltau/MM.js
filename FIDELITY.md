@@ -9,7 +9,7 @@ Mortar Mayhem v1.0, DOSBox 0.74-3, 30000 cycles, frameskip 0. The external morta
 ### Observed with stock catalogues
 
 - **Startup and menu.** The default playfield was 640x480. Setup opened with 4 players, 15 rounds and Survival. Escape from setup returned to the menu. About showed the v1.0 credits and Turbo Pascal quotation. Space dismissed it. Escape at the main menu terminated the game under DOSBox with `-exit`. The DOS farewell text was not captured.
-- **Options.** Gameplay defaults were Losers first, Random first round, Rich, wind Off, Tank color tracers, Fast shot On, 1.2 sec. comment delay and pass turn On. Land generator showed 35 segments and Hilly. Audio/Video showed sound On, fading On and 640x480. Enter applied changes. The test used Wealth, wind On and fading Off. The first-round selector displayed By Playernumber after Right, yet the saved FStartOrder was still true. Repeating the change in the separate fixture and reopening Options showed Random again. Treat this as a possible original persistence bug.
+- **Options.** Gameplay defaults were Losers first, Random first round, Rich, wind Off, Tank color tracers, Fast shot On, 1.2 sec. comment delay and pass turn On. Land generator showed 35 segments and Hilly. Audio/Video showed sound On, fading On and 640x480. Enter applied changes. The test used Wealth, wind On and fading Off. The first-round selector displayed By Playernumber after Right, yet the saved FStartOrder was still true. Repeating the change in the separate fixture and reopening Options showed Random again. Preserve this behaviour as approved below.
 - **Setup persistence.** After a completed two-player, three-round match, setup reopened at 2 and 3. The file still contained 4 and 15. Typing a, hyphen, b, period and 1 produced `ab.1`. Extended DOS letters were not exercised.
 - **HUD and controls.** Round 1 showed 500/1000 power and 45 degrees. Combining coarse and fine increases produced 526 and 50 degrees. Tab showed Mortar 99, Large Mortar 5 and Missile 1 with description and image. Page Up from Mortar selected a purchased GM x-1 with three rounds and a guidance bar. P passed the turn.
 - **Pause.** Escape opened Continue, Mass kill, Controls and End game. Controls scrolled from power and angle keys through Home, End, Pg Up/Down, Tab, Space, P and Esc. Escape returned directly to the field. Mass kill removed live tanks and advanced to statistics. Up from Continue wrapped to End game. Selecting it returned to the menu without awards.
@@ -39,7 +39,7 @@ This verifies tier retention, shield eligibility and repair at zero durability. 
 
 - With stock Titanium, one parachute, wind enabled and the same zero-power shot, the tank fell and retained the parachute. Armour went from 2000 to 865. That is consistent with 1100 direct damage and 35 fall damage. The JavaScript survival check would deploy the parachute for that impact. The observation does not establish which memory value the original read.
 - In the controlled test with a magnetic shield already on, zero wind, power zero and 89 degrees, the projectile remained above the tank across repeated observations and Escape did not open Pause. DOSBox was restarted. This suggests a stalled shot. An infinite loop has not been established.
-- No changes to the port were made for these cases or for first-round order persistence. Review them before deciding how to reproduce them.
+- No changes to the port were made for these cases. Review them before deciding how to reproduce them.
 
 ### Limits of the comparison
 
@@ -81,6 +81,16 @@ DOSBox and the browser used the same temporary configuration with four players, 
 
 In a separate DOSBox match, choose three players, two rounds and Most Frags. Have the first two players eliminate themselves as above. The original displayed a blank name, an invalid name and 27759 shots in the round table. This is one observation, not a reproducible numeric target. SHOWSTAT.PAS SortLists compares negative scores against zero-filled slots without an explicit upper bound. This may explain the corrupted rows. Preserve signed frag counts, including negative leaders, and sort only real player records. Never reproduce out-of-bounds access. The existing bounded JavaScript sort already does this. [Statistics tests](tests/gameShowStats.test.js) check that two self-hits leave all three names, shot counts, signed totals, ranks and payouts intact. The separate secondary tie question remains open.
 
+### Options and video modes
+
+PROGRAM.PAS calls ShowOptions for menu choice 2. The Options unit is absent. [options.js](options.js) follows the supplied executable, readme section 2.4, PROGRAM.PAS CheckParam and the fields read and written in READFILE.PAS. [Regression tests](tests/options.test.js) exercise all thirteen settings, storage, video confirmation and the main menu transition.
+
+- **DOSBox.** With the stock configuration, Left from Losers first wrapped to By Playernumber. The first-round row became grey, showed By Playernumber and was skipped on Down. Random forced the grey row to Random. Returning to Losers first re-enabled the row. Down from Video Resolution wrapped to Start order. Enter returned to the menu with Options selected.
+- **Saved values.** One run produced StartOrder 4, Economy 1 (Poor), NoWind false, both tracer flags false, FastShot false, CommentDelay 0, PBut true, LandComplex 40, LandSmooth 16 (Dunes), SoundOn false and Fading false. A second run confirmed Normal, Gray tracers, 100 ms delay, 5 segments and Alpine (4). Rejecting a resolution change retained these other edits.
+- **Resolution.** Codes 2, 3, 4 and 6 select 640×480, 800×600, 1024×768 and 1280×1024. In DOSBox the unconfirmed 800×600 preview returned to 640×480. Confirming saved Resolution=3, but the 800×600 display was garbled in this DOSBox session. The second prompt follows the executable text and the ten-second limit follows the readme. The browser requires a fresh Y press for each prompt and checks the ten-second deadline on input as well as on animation frames. The port resizes the canvas and scales it down to fit the window. It does not emulate DOS driver failures.
+- **Browser.** Checked stock labels, skipped rows, Escape cancellation, both confirmation prompts, keeping 800×600 across reload and automatic rollback after previewing 640×480. After confirming 640×480, the next match showed wind, P did not pass the turn, and Mass kill paid 10000 each in a two-player Wealth tie. The higher modes have automated dimension checks only.
+- **Persistence.** The supplied mortar.cfg sets initial values. Enter stores Options in localStorage under mortarmayhem.options.v1 for this browser origin. If storage is blocked, changes last for the current page. The port leaves the supplied files untouched.
+
 ### Pause and Controls
 
 GAME.PAS StartGame calls ShowPause on Escape during aiming. The Pause unit is missing. [gamePause.js](gamePause.js) uses the supplied executable, its embedded labels and readme sections 2.3.3.1 and 2.3.3.3. The controls retain “previus” and “Weaponslist”. The disabled P label comes from the executable strings and is covered by a test. It was not checked live with PBut enabled.
@@ -100,10 +110,11 @@ StartFireWorks uses 15 launches of eight sparks, four pixel patterns and seven c
 
 ## Approved original behaviours
 
-Preserve all four cases. Changing any of them requires a new decision. Source paths below are relative to [original-source](original-source/).
+Preserve the following cases. Changing any of them requires a new decision. Source paths below are relative to [original-source](original-source/).
 
 | Pascal evidence | Required result | Regression coverage |
 | --- | --- | --- |
+| DOSBox Options, READFILE.PAS 227 and 354, GAME.PAS 140 | Editing 1.Round start order affects the displayed choice only. Applying Options leaves FStartOrder unchanged, even with StartOrder 4. Round one still uses the configured FRoundRandom flag. | options.test.js |
 | PURCHASE.PAS 489-495, 521-532, 581-587 | An affordable pack reaching 100 or more shows FilledMsg. After dismissal the purchase sound plays and the full cost is debited once. Ammo stays unchanged. Exactly 99 fits. A tenth parachute still costs nothing. | gameShop.test.js and gameShopTransactions.test.js |
 | PURCHASE.PAS 594-610 | Sell the last round, shift the weapon slots, then price the slot. A Large Mortar followed by a Missile refunds 400 instead of the displayed 250. Removing the final slot uses its own old price. | gameShopTransactions.test.js |
 | PURCHASE.PAS 564-573 | At 199/200 light armour a kit costs 500 and restores zero. Full armour and absent armour remain free of charge. | gameShopTransactions.test.js |
@@ -115,7 +126,7 @@ Preserve all four cases. Changing any of them requires a new decision. Source pa
 
 | Original | MM.js |
 | --- | --- |
-| PROGRAM.PAS main loop, MENU.PAS ShowMenu, ABOUT.PAS ShowAbout | Menu wrapping and About text and dismissal correspond. Options and Quit only request a fade in main.js. Escape in menu.js does nothing. Pascal selects Quit and displays exit text. The Options screen is documented above. |
+| PROGRAM.PAS main loop, MENU.PAS ShowMenu, ABOUT.PAS ShowAbout | Menu wrapping and About text and dismissal correspond. Quit only requests a fade in main.js. Escape in menu.js does nothing. Pascal selects Quit and displays exit text. The Options screen is documented above. |
 
 ### Gameplay differences
 
@@ -134,7 +145,7 @@ Preserve all four cases. Changing any of them requires a new decision. Source pa
 
 | Reference | Result |
 | --- | --- |
-| READFILE.PAS, PROGRAM.PAS and readfile.js | WEP, ITEM and TYPE files and mortar.cfg matched byte for byte at review time. The supplied Resolution=2 selects 640x480 in Pascal. global.js fixes the playfield at 800x600. DOS display switches, driver checks and configuration writing have no equivalent. |
+| READFILE.PAS, PROGRAM.PAS and readfile.js | WEP, ITEM and TYPE files and mortar.cfg matched byte for byte at review time. Resolution=2 now selects 640x480 in both games. See Options above for browser storage and video modes. |
 | Spcx_new.pas, COLORS.PAS, colors.js and assets.js | All 33 PCX files have PNG counterparts with matching dimensions. All 256 raw menu RGB entries match. Game palette indices 2 and 12 use blue and red intensities of 130 in JavaScript versus 102 in game.pal before VGA conversion. Pixel contents and font rasterization remain unverified. |
 | IMG_FADE.PAS, main.js and game.js | Main and shop fades use the original delay totals of 192 ms out and 252 ms in. The browser uses a black overlay and frame-based scheduling. The round sign appears after fade-in. |
 | COMBAT.PAS CalcTankDam, GLOBAL.PAS CalcHeadShot, Fcannon.pas DecDamFromShot and gameEndShot.js | Squared distance below 8 triggers 1000 plus ten times weapon damage. Splash uses the same radius formula and self damage is excluded from scoring. The active comment phrases in COMMENTS.PAS occur in the port. Random distributions and all threshold combinations remain unverified. |

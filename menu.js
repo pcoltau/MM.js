@@ -1,9 +1,9 @@
 "use strict";
 
-function createMenu(onSelect, assets) {
+function createMenu(onSelect, assets, initialSelection = 0) {
     let menuItems = ["Start Game", "Options", "About", "Quit"];
     let selectedItemShape = null;
-    let selectedItemIndex = 0;
+    let selectedItemIndex = initialSelection;
 
     let mainContainer = new createjs.Container();
 

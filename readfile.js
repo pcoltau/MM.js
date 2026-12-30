@@ -63,7 +63,7 @@ function decodeFile(file) {
 
 function readConfigFile(file) {
 	let resultList = {};
-	let lines = file.split("\r\n");
+	let lines = file.split(/\r?\n/);
 	for (let i = 0; i < lines.length; i++) {
 		let parts = lines[i].split("=");
 		if (parts.length == 2) {

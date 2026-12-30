@@ -13,6 +13,12 @@ Each player starts with an unlimited Mortar, five Large Mortar rounds, one Missi
 The shop opens after each round except the last. Unspent money, ammunition, remaining armour,
 magnetic shields and unused parachutes carry over. Each new round restores tank power and selects the Mortar.
 
+## Options
+
+Choose Options from the main menu. Up and Down select a setting, Left and Right change it, Enter applies changes and Esc cancels. Changes are saved in this browser when local storage is available. As in the original, changing the first-round order does not overwrite the configured first-round flag.
+
+The default playfield is 640×480. To change resolution, press Y to preview the new size and Y again within ten seconds to keep it. N or a preview timeout restores the old resolution while keeping other changes.
+
 ## Pause and controls
 
 While aiming, press Esc to open Pause. Use Up and Down to select an action and Enter to confirm.
