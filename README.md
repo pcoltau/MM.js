@@ -13,9 +13,15 @@ Each player starts with an unlimited Mortar, five Large Mortar rounds, one Missi
 The shop opens after each round except the last. Unspent money, ammunition, remaining armour,
 magnetic shields and unused parachutes carry over. Each new round restores tank power and selects the Mortar.
 
+## Pause and controls
+
+While aiming, press Esc to open Pause. Use Up and Down to select an action and Enter to confirm.
+Continue or Esc resumes aiming. Controls shows nine rows at a time. Scroll with Up and Down and press Esc to return to the field.
+Mass kill ends the round by destroying all remaining tanks. End game returns to the main menu without awards.
+
 ## Between rounds
 
-Press Space on the statistics screen to switch views. Esc opens the shop or returns to the main menu after the final round.
+Press Space on the statistics screen to switch views. Esc opens the shop or shows awards and fireworks after the final round. Press Space to return from awards to the main menu.
 
 | Shop key | Action |
 | --- | --- |

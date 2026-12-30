@@ -11,7 +11,7 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 	let tankVy = 0;
 	let tankAy = 0;
 
-	let explosionDotObj = null;
+	let explosion = null;
 
 	let playerWeapon = pList[currentPlayerIndex].weaponList[pList[currentPlayerIndex].currentWep];
 	let weaponInfo = wepList[playerWeapon.weaponIndex];
@@ -55,27 +55,14 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 	}
 
 	function tickExploding() {
-		beginExplosionIfNeeded();
-		return consumeTime(milliSecondsBetweenExplosionMovement, stepExplosion);
-	}
-
-	function beginExplosionIfNeeded() {
-		if (explosionDotObj !== null) {
-			return;
+		if (!explosion) {
+			explosion = createTankExplosion(gameGraphics, landTop, pList[currentOtherPlayerIndex], wind, playSound);
 		}
-		let currentPlayer = pList[currentOtherPlayerIndex];
-		gameGraphics.setTankVisibility(currentPlayer.color, false);
-		explosionDotObj = createExplosionDots(currentPlayer);
-	}
-
-	function stepExplosion() {
-		moveExplodingDots();
-		if (explosionDotObj.stoppedCount === explosionDotObj.dots.length) {
-			gameGraphics.clearExplodingTankContainer();
-			explosionDotObj = null;
+		return consumeTime(milliSecondsBetweenExplosionMovement, () => {
+			if (!explosion.step()) return null;
+			explosion = null;
 			return finishPlayer();
-		}
-		return null;
+		});
 	}
 
 	function tickShowingComment() {
@@ -455,6 +442,21 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 	 		}
 	 		livePlayers--;
 	 	}
+	}
+
+}
+
+// Both combat and Pause's Mass kill use the same tank debris.
+function createTankExplosion(gameGraphics, landTop, player, wind, playSound) {
+	gameGraphics.setTankVisibility(player.color, false);
+	const explosionDotObj = createExplosionDots(player);
+	return { step };
+
+	function step() {
+		moveExplodingDots();
+		if (explosionDotObj.stoppedCount !== explosionDotObj.dots.length) return false;
+		gameGraphics.clearExplodingTankContainer();
+		return true;
 	}
 
 	function createExplosionDots(player) {

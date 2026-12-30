@@ -69,7 +69,7 @@ DOSBox and the browser used the same temporary configuration with four players, 
 | Names and setup | The hyphen in a-1. was ignored in both programs. After completing a match, setup reopened with three players and two rounds. Increasing all three settings, cancelling with Escape and reopening restored the accepted settings. Names start empty. |
 | Round one | The first two players each fired a zero-power Mortar at 89 degrees and eliminated themselves. Both programs ranked the third player first with 2 points and 6000, the second with 1 and 4000, the first with 0 and 3000. Each self-hit counted as a miss and -1 frag. |
 | Shop and next field | Space selected the damage view and Escape continued. The frame faded in before the player details. The first eliminated player shopped first, spent 1500 on three Large Mortar rounds, and opened round two with Mortar selected, power 500 and angle 45. |
-| Round two | DOSBox Mass kill produced three rank-1 players with zero new points and 4000 each. Overall balances in finishing order were 10000, 8000, 5500. The automated test reproduces those inputs. The browser has no Mass kill, so the browser run repeated the two self-hits and finished with balances of 12000, 8000, 4500. |
+| Round two | DOSBox Mass kill produced three rank-1 players with zero new points and 4000 each. Overall balances in finishing order were 10000, 8000, 5500. The automated test reproduces those inputs. Before Pause was implemented, the browser run repeated the two self-hits and finished with balances of 12000, 8000, 4500. |
 
 ### Implemented and tested
 
@@ -80,6 +80,15 @@ DOSBox and the browser used the same temporary configuration with four players, 
 ### Approved exception for negative frags
 
 In a separate DOSBox match, choose three players, two rounds and Most Frags. Have the first two players eliminate themselves as above. The original displayed a blank name, an invalid name and 27759 shots in the round table. This is one observation, not a reproducible numeric target. SHOWSTAT.PAS SortLists compares negative scores against zero-filled slots without an explicit upper bound. This may explain the corrupted rows. Preserve signed frag counts, including negative leaders, and sort only real player records. Never reproduce out-of-bounds access. The existing bounded JavaScript sort already does this. [Statistics tests](tests/gameShowStats.test.js) check that two self-hits leave all three names, shot counts, signed totals, ranks and payouts intact. The separate secondary tie question remains open.
+
+### Pause and Controls
+
+GAME.PAS StartGame calls ShowPause on Escape during aiming. The Pause unit is missing. [gamePause.js](gamePause.js) uses the supplied executable, its embedded labels and readme sections 2.3.3.1 and 2.3.3.3. The controls retain “previus” and “Weaponslist”. The disabled P label comes from the executable strings and is covered by a test. It was not checked live with PBut enabled.
+
+- DOSBox showed Continue selected. Up wrapped to End game and Down wrapped back. Enter confirmed a choice. Space did not select Continue. Escape from Pause or Controls resumed the field. The nine-row Controls view scrolled by one row with Up and Down. Page Down, End, Enter and Space had no effect in the list. The browser also accepts keypad 8 and 2 for navigation.
+- In both DOSBox and the browser, use three players a, b and c, three rounds, Survival, Rich, fixed initial order and Losers first. Mass kill in round one destroyed tanks in sequence. Both tables showed c, b, a tied at rank 1 with zero points, zero shots and 4000 each. Buy Light Armour for a and repeat Mass kill. Both shops showed a with 6500 and Light Armour at 200/200 worth 750. In round three, Up then Enter in Pause returned directly to the menu.
+- In a separate DOSBox run a eliminated itself first. Mass kill then left c and b tied at rank 1 with one point and 5000 each. Player a remained third with -1 frag and 3000. [Round tests](tests/gameRounds.test.js) check both sequences, controls scrolling, resuming, early exit and restart.
+- The browser uses its existing combat particles at 4 ms per step. DOSBox confirmed sequential destruction. Exact animation duration, sound and pixel placement across the two resolutions remain approximate.
 
 ### Endgame awards and fireworks
 
@@ -107,7 +116,6 @@ Preserve all four cases. Changing any of them requires a new decision. Source pa
 | Original | MM.js |
 | --- | --- |
 | PROGRAM.PAS main loop, MENU.PAS ShowMenu, ABOUT.PAS ShowAbout | Menu wrapping and About text and dismissal correspond. Options and Quit only request a fade in main.js. Escape in menu.js does nothing. Pascal selects Quit and displays exit text. The Options screen is documented above. |
-| GAME.PAS StartGame | Escape calls ShowPause. The game controller has no equivalent. The DOSBox run established the menu and controls above. |
 
 ### Gameplay differences
 
