@@ -24,7 +24,9 @@ function createGame(catalogue, onExit, assets, context, config) {
 		ENDING_SHOT: 5,
 		SHOW_ROUND_STATS: 6,
 		SHOP: 7,
-		SHOW_END_STATS: 8
+		SHOW_END_STATS: 8,
+		PAUSED: 9,
+		MASS_KILL: 10
 	} 
 	let currentState = States.SHOW_ROUND_NUMBER;
 
@@ -50,6 +52,10 @@ function createGame(catalogue, onExit, assets, context, config) {
 		landSmooth: landSmooth,
 		landComplex: landComplex
 	});
+	const pause = createPauseScreen(createPauseGraphics(assets), pButDisabled,
+		() => { currentState = States.ADJUSTING_CANNON; }, startMassKill, onExit);
+	gameGraphics.container.addChild(pause.container);
+	let massKill;
 	const roundStatsScreen = createRoundStatsScreen(gameGraphics);
 	const shop = createShopScreen(
 		createShopGraphics(assets, catalogue.typeList),
@@ -131,6 +137,9 @@ function createGame(catalogue, onExit, assets, context, config) {
 			case States.CANNON_FIRED:
 				firedCannon.onKeyDown(key);
 				break;
+			case States.PAUSED:
+				pause.onKeyDown(key);
+				break;
 			case States.SHOP:
 				shop.onKeyDown(stage, key);
 				break;
@@ -146,6 +155,10 @@ function createGame(catalogue, onExit, assets, context, config) {
 
 	function handleAdjustingCannon(currentPlayer, key) {
 		switch (key) {
+			case Keys.ESCAPE:
+				currentState = States.PAUSED;
+				pause.show();
+				break;
 			case Keys.LEFT_ARROW: 
 			case Keys.NUMPAD_4:
 			case Keys.RIGHT_ARROW:
@@ -291,6 +304,14 @@ function createGame(catalogue, onExit, assets, context, config) {
 			case States.CANNON_FIRED:
 				firedCannon.onTick(stage, deltaInSeconds);
 				break;
+			case States.MASS_KILL:
+				if (massKill(deltaInSeconds * 1000)) {
+					massKill = null;
+					livePlayers = 0;
+					gameGraphics.updatePowerText(pList[currentPlayerIndex]);
+					showRoundStats();
+				}
+				break;
 			case States.ENDING_SHOT:
 				endingShot.onTick(stage, deltaInSeconds);
 				break;
@@ -321,6 +342,7 @@ function createGame(catalogue, onExit, assets, context, config) {
 		currentState = States.SHOW_ROUND_NUMBER;
 		shop.hide();
 		for (const player of pList) {
+			gameGraphics.setTankArrowVisibility(player.color, false);
 			gameGraphics.setTankVisibility(player.color, false);
 		}
 		currentRound = 1;
@@ -442,6 +464,13 @@ function createGame(catalogue, onExit, assets, context, config) {
 		else {
 			switchToNextPlayer();
 		}
+	}
+
+	function startMassKill() {
+		setCurrentTankArrowVisibility(false);
+		currentState = States.MASS_KILL;
+		if (soundOn) enableGameAudio();
+		massKill = createMassKill(pList, gameGraphics, landTop, wind, soundOn ? playGameSound : () => {});
 	}
 
 	function showRoundStats() {

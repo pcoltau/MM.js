@@ -8,14 +8,22 @@ const loadGameData = require("./loadGameData");
 function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {}) {
 	const { catalogue, load, context } = loadGameData();
 	for (const file of ["lib/keyboard-codes", "colors", "global", "gameFCannon", "gameEndShot",
-		"gameShowStats", "gameShopTransactions", "gameShop", "game"]) load(file + ".js");
+		"gameShowStats", "gameShopTransactions", "gameShop", "gamePause", "game"]) load(file + ".js");
 	const state = { signs: [], shields: new Map(), exits: 0 };
 	const end = { container: {}, hide() { state.awards = null; }, show(players) { state.awards = players; },
 		tick(ms) { state.fireworks = ms; } };
 	context.createEndStatsScreen = () => end;
+	const pause = {
+		container: { visible: false },
+		menu(entries, index) { state.selection = entries[index]; },
+		controls(rows, above, below) { state.controls = { rows, above, below }; }
+	};
+	context.createPauseGraphics = () => pause;
+	state.pause = pause.container;
+	state.destroyed = [];
 	const shop = { container: {}, clear() { state.view = null; }, draw(view) { state.view = view; } };
 	const graphics = {
-		container: { addChild(child) { assert.ok(child === end.container || child === shop.container || child === state.curtain); } },
+		container: { addChild(child) { assert.ok(child === pause.container || child === end.container || child === shop.container || child === state.curtain); } },
 		generateLand: () => Array(800).fill(fixture.height ?? 300),
 		isGround: (x, y) => y >= (fixture.height ?? 300),
 		showRoundSign(n) { state.signs.push(n); },
@@ -35,10 +43,16 @@ function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {
 		"clearExplodingTankContainer", "showWeaponsContainer", "hideWeaponsContainer"]) {
 		graphics[name] = () => {};
 	}
-	let alternate = false;
-	context.Math = Object.assign(Object.create(Math), { random: fixture.random ?? (() => (alternate = !alternate) ? 0.3 : 0.7) });
+	// Placement retries until the last tank fits. Supply enough distinct
+	// positions for every player while keeping the two-player wind sequence.
+	const names = fixture.names ?? ["Ace", "Bob"];
+	const positions = names.length === 2 ? [0.3, 0.7] :
+		names.map((_, i) => (i + 0.5) / names.length);
+	let next = 0;
+	context.Math = Object.assign(Object.create(Math), { random: fixture.random ?? (() => positions[next++ % positions.length]) });
 	context.createjs = { Shape: class {} };
 	context.putPixel = () => {};
+	graphics.setTankVisibility = (color, visible) => { if (!visible) state.destroyed.push(color); };
 	graphics.updateWind = value => { state.wind = value; };
 	graphics.setTankArrowVisibility = (_, visible) => { state.arrow = visible; };
 	context.barAsShape = () => (state.curtain = {});
@@ -46,11 +60,11 @@ function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {
 	context.createGameGraphics = () => graphics;
 	context.createShopGraphics = () => shop;
 	const game = context.createGame(catalogue, () => state.exits++, null, null, {
-		Fading: fading, FStartOrder: !!fixture.random, StartOrder: order, SoundOn: false, NoWind: noWind, FastShot: true
+		PBut: fixture.passDisabled, Fading: fading, FStartOrder: !!fixture.random, StartOrder: order, SoundOn: false, NoWind: noWind, FastShot: true
 	});
 	state.tick = ms => game.onTick(null, ms / 1000);
 	state.start = () => {
-		game.initGame(fixture.names ?? ["Ace", "Bob"], { numRounds: rounds, winCon: 0 });
+		game.initGame(names, { numRounds: rounds, winCon: 0 });
 		game.onShow();
 		game.onVisible();
 	};
@@ -336,4 +350,128 @@ test("final fade keeps statistics until blackout and blocks early award dismissa
 	assert.equal(m.exits, 0);
 	m.press("ESCAPE");
 	assert.equal(m.exits, 1);
+});
+
+test("Pause wraps, ignores firing and passing, and resumes the same aim", () => {
+	const m = match();
+	m.press("ESCAPE"); // dismiss round sign
+	assert.equal(m.pause.visible, false);
+	m.press("UP_ARROW", "PAGE_DOWN", "ESCAPE", "UP_ARROW");
+	assert.equal(m.selection, "End game");
+	m.press("DOWN_ARROW", "SPACE", "KEY_P", "HOME", "TAB");
+	m.tick(500);
+	assert.equal(m.selection, "Continue");
+	assert.equal(m.pause.visible, true);
+	m.press("ENTER");
+	assert.equal(m.pause.visible, false);
+	assert.equal(m.player.name, "Ace");
+	assert.equal(m.player.power, 525);
+	assert.equal(m.player.currentWep, 1);
+	m.press("TAB", "ESCAPE");
+	assert.equal(m.pause.visible, false);
+	m.press("ESCAPE", "DOWN_ARROW", "ESCAPE");
+	assert.equal(m.pause.visible, false);
+	assert.equal(m.destroyed.length, 0);
+});
+
+test("Controls scrolls nine rows and Escape resumes directly, even with passing disabled", () => {
+	for (const passDisabled of [false, true]) {
+		const m = match(2, 1, false, true, { passDisabled });
+		m.press("ENTER", "ESCAPE", "DOWN_ARROW", "DOWN_ARROW", "ENTER", "UP_ARROW");
+		assert.equal(m.controls.rows.length, 9);
+		assert.equal(m.controls.rows[0], "Up     : Increase Power, rough (+25)");
+		assert.equal(m.controls.above, false);
+		m.press("DOWN_ARROW", "PAGE_DOWN", "END", "ENTER", "SPACE");
+		assert.equal(m.controls.rows[0], "Down   : Decrease Power, rough (-25)");
+		assert.ok(m.controls.above && m.controls.below);
+		m.press(...Array(9).fill("DOWN_ARROW"));
+		assert.equal(m.controls.below, false);
+		assert.equal(m.controls.rows[3], "Pg Up  : Change Weapon (previus)");
+		assert.equal(m.controls.rows[7].includes("(disabled)"), passDisabled);
+		assert.equal(m.controls.rows[8], "Esc    : Pause/Quit");
+		m.press("ESCAPE", "UP_ARROW");
+		assert.equal(m.pause.visible, false);
+		assert.equal(m.player.power, 525);
+		m.press("ESCAPE");
+		assert.equal(m.selection, "Continue");
+	}
+});
+
+test("End game exits without scores, awards or shop and leaves no overlay on restart", () => {
+	const m = match(1);
+	m.press("ENTER", "ESCAPE", "UP_ARROW", "ENTER");
+	assert.equal(m.exits, 1);
+	assert.equal(m.stats, null);
+	assert.equal(m.awards, null);
+	assert.equal(m.shop.visible, false);
+	m.start();
+	assert.equal(m.pause.visible, false);
+	assert.equal(m.arrow, false);
+});
+
+function massKill(m) {
+	m.press("ESCAPE", "DOWN_ARROW", "ENTER");
+	m.tick(4);
+	m.press("SPACE", "ESCAPE");
+	assert.equal(m.pause.visible, false);
+	assert.equal(m.stats, null);
+	for (let i = 0; i < 10 && !m.stats; i++) m.tick(1000);
+	assert.ok(m.stats);
+}
+
+test("DOSBox Mass kill ties all survivors and preserves purchased Light Armour", () => {
+	const m = match(3, 1, false, true, { names: ["a", "b", "c"] });
+	m.press("ENTER");
+	massKill(m);
+	assert.equal(m.destroyed.length, 3);
+	assert.deepEqual(Array.from(m.stats.roundRows, r => [r.name, r.rank]), [["c", 1], ["b", 1], ["a", 1]]);
+	m.press("ESCAPE");
+	const a = m.view.player;
+	assert.equal(a.overallStats.profit, 4000);
+	assert.equal(a.overallStats.shots, 0);
+	assert.equal(a.overallStats.kills, 0);
+	m.press("END", ...Array(6).fill("UP_ARROW"), "ENTER", "ESCAPE", "KEY_Y", "ENTER");
+	assert.equal(a.maxPower, 1000);
+	massKill(m);
+	m.press("ESCAPE");
+	assert.equal(m.view.player, a);
+	assert.equal(a.armour, 200);
+	assert.equal(a.overallStats.profit, 6500);
+});
+
+test("Mass kill skips a previous casualty and keeps its negative frag and third place", () => {
+	const m = match(1, 1, false, true, { names: ["a", "b", "c"] });
+	const a = m.player;
+	m.press("ENTER", "END", ...Array(11).fill("LEFT_ARROW"));
+	m.fire();
+	assert.equal(m.player.name, "b");
+	massKill(m);
+	assert.equal(m.destroyed.length, 3);
+	assert.equal(a.overallStats.kills, -1);
+	assert.equal(a.overallStats.profit, 3000);
+	assert.equal(m.player.overallStats.profit, 5000);
+	assert.deepEqual(Array.from(m.stats.roundRows, r => [r.name, r.rank]), [["c", 1], ["b", 1], ["a", 3]]);
+	m.press("ESCAPE");
+	assert.ok(m.awards);
+});
+
+test("Mass kill destroys eight tanks in player order before showing tied statistics", () => {
+	const names = Array.from("abcdefgh");
+	const m = match(1, 1, false, true, { names });
+	const colors = [];
+	m.press("ENTER");
+	for (const name of names) {
+		assert.equal(m.player.name, name);
+		colors.push(m.player.color);
+		m.press("KEY_P");
+	}
+	m.press("ESCAPE", "DOWN_ARROW", "ENTER");
+	m.tick(3);
+	assert.equal(m.destroyed.length, 0);
+	m.tick(1);
+	assert.deepEqual(m.destroyed, [colors[0]]);
+	for (let i = 0; i < 1500 && !m.stats; i++) m.tick(16);
+	assert.deepEqual(m.destroyed, colors);
+	assert.deepEqual(Array.from(m.stats.roundRows, r => [r.name, r.rank]),
+		names.slice().reverse().map(name => [name, 1]));
 });
