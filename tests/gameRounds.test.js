@@ -43,7 +43,11 @@ function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {
 		"clearExplodingTankContainer", "showWeaponsContainer", "hideWeaponsContainer"]) {
 		graphics[name] = () => {};
 	}
-	const positions = fixture.names?.length === 3 ? [0.2, 0.5, 0.8] : [0.3, 0.7];
+	// Placement retries until the last tank fits. Supply enough distinct
+	// positions for every player while keeping the two-player wind sequence.
+	const names = fixture.names ?? ["Ace", "Bob"];
+	const positions = names.length === 2 ? [0.3, 0.7] :
+		names.map((_, i) => (i + 0.5) / names.length);
 	let next = 0;
 	context.Math = Object.assign(Object.create(Math), { random: fixture.random ?? (() => positions[next++ % positions.length]) });
 	context.createjs = { Shape: class {} };
@@ -60,7 +64,7 @@ function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {
 	});
 	state.tick = ms => game.onTick(null, ms / 1000);
 	state.start = () => {
-		game.initGame(fixture.names ?? ["Ace", "Bob"], { numRounds: rounds, winCon: 0 });
+		game.initGame(names, { numRounds: rounds, winCon: 0 });
 		game.onShow();
 		game.onVisible();
 	};
@@ -449,4 +453,25 @@ test("Mass kill skips a previous casualty and keeps its negative frag and third 
 	assert.deepEqual(Array.from(m.stats.roundRows, r => [r.name, r.rank]), [["c", 1], ["b", 1], ["a", 3]]);
 	m.press("ESCAPE");
 	assert.ok(m.awards);
+});
+
+test("Mass kill destroys eight tanks in player order before showing tied statistics", () => {
+	const names = Array.from("abcdefgh");
+	const m = match(1, 1, false, true, { names });
+	const colors = [];
+	m.press("ENTER");
+	for (const name of names) {
+		assert.equal(m.player.name, name);
+		colors.push(m.player.color);
+		m.press("KEY_P");
+	}
+	m.press("ESCAPE", "DOWN_ARROW", "ENTER");
+	m.tick(3);
+	assert.equal(m.destroyed.length, 0);
+	m.tick(1);
+	assert.deepEqual(m.destroyed, [colors[0]]);
+	for (let i = 0; i < 1500 && !m.stats; i++) m.tick(16);
+	assert.deepEqual(m.destroyed, colors);
+	assert.deepEqual(Array.from(m.stats.roundRows, r => [r.name, r.rank]),
+		names.slice().reverse().map(name => [name, 1]));
 });
