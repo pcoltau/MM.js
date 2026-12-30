@@ -42,7 +42,7 @@ function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {
 	graphics.updateWind = value => { state.wind = value; };
 	graphics.setTankArrowVisibility = (_, visible) => { state.arrow = visible; };
 	context.barAsShape = () => (state.curtain = {});
-	context.gameEngine.isKeyDown = {};
+	state.held = context.gameEngine.isKeyDown = {};
 	context.createGameGraphics = () => graphics;
 	context.createShopGraphics = () => shop;
 	const game = context.createGame(catalogue, () => state.exits++, null, null, {
@@ -241,6 +241,16 @@ test("equal overall survival points share rank and put the later player first", 
 	m.finishRound();
 	assert.deepEqual(Array.from(m.stats.overallRows, row => [row.name, row.rank]),
 		[["Bob", 1], ["Ace", 1]]);
+});
+
+test("modifier keys leave the round sign up and held Shift still adjusts power by one", () => {
+	const m = match();
+	m.press("SHIFT", "CTRL", "ALT", "CAPS_LOCK", "NUM_LOCK", "SCROLL_LOCK", "LEFT_META", "RIGHT_META");
+	m.press("UP_ARROW");
+	assert.equal(m.player.power, 500);
+	m.held[16] = true;
+	m.press("SHIFT", "UP_ARROW");
+	assert.equal(m.player.power, 501);
 });
 
 test("ready arrow cycles at 50 ms hidden and 100 ms visible with frame remainder", () => {
