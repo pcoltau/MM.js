@@ -230,11 +230,11 @@ gameEngine.onTick = function onTick(stage, deltaInSeconds) {
     }
 }
 
-gameEngine.onKeyDown = function onKeyDown(stage, key) {
+gameEngine.onKeyDown = function onKeyDown(stage, key, repeat) {
     if (game.currentState && game.currentTransition === Transitions.running) {
         let currentObj = game[game.currentState];
         if (currentObj?.onKeyDown) {
-            currentObj.onKeyDown(stage, key);
+            currentObj.onKeyDown(stage, key, repeat);
         }
     }
 }

@@ -13,7 +13,8 @@ function options(storage = new Map(), overrides = {}) {
 		setItem: (key, value) => storage.set(key, value)
 	};
 	const config = { ...context.readConfigFile(binary("config").toString().replaceAll("\r", "")), ...overrides };
-	const m = { config, context, storage, modes: [], exits: [] };
+	const m = { config, context, storage, modes: [], exits: [], now: 0 };
+	context.performance = { now: () => m.now };
 	const screen = context.createOptions({
 		draw(rows, selected, prompt) { Object.assign(m, { rows, selected, prompt }); }
 	}, config, mode => m.modes.push(mode), applied => m.exits.push(applied));
@@ -24,7 +25,11 @@ function options(storage = new Map(), overrides = {}) {
 			screen.onKeyDown(null, context.Keys[key]);
 		}
 	};
-	m.tick = ms => screen.onTick(null, ms / 1000);
+	m.repeat = key => screen.onKeyDown(null, context.Keys[key], true);
+	m.tick = ms => {
+		m.now += ms;
+		screen.onTick(null, ms / 1000);
+	};
 	m.open();
 	return m;
 }
@@ -111,6 +116,25 @@ test("video preview needs a second Y and reverts on N or ten seconds", () => {
 	}
 });
 
+test("holding Y cannot accept both resolution prompts", () => {
+	const m = options();
+	m.press(up, right, "ENTER", "KEY_Y");
+	m.repeat("KEY_Y");
+	assert.deepEqual(m.exits, []);
+	assert.equal(m.storage.size, 0);
+	m.press("KEY_Y");
+	assert.equal(m.config.Resolution, 3);
+});
+
+test("a late Y before the next animation frame still rolls back the preview", () => {
+	const m = options();
+	m.press(up, right, "ENTER", "KEY_Y");
+	m.now += 10001;
+	m.press("KEY_Y");
+	assert.deepEqual(m.modes, [3, 2]);
+	assert.equal(m.config.Resolution, 2);
+});
+
 test("all four Pascal modes update the canvas, playfield bounds and centre", () => {
 	const { context } = options();
 	const canvas = { style: {} };
@@ -137,6 +161,7 @@ test("invalid saved values fall back to the file and blocked storage retains ses
 test("applying options rebuilds gameplay with the accepted setup and new screen bounds", () => {
 	const { context, load, binary } = loadGameData();
 	for (const file of ["global", "lib/keyboard-codes", "options", "main"]) load(file + ".js");
+	context.performance = { now: () => 0 };
 	const graphics = { clear() { return this; }, beginFill() { return this; },
 		drawRect() { return this; }, endFill() {} };
 	context.createjs = { Shape: class { graphics = graphics; cache() {} } };

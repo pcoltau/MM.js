@@ -70,7 +70,7 @@ function applyOptions(config, settings) {
 function createOptions(graphics, config, resize, exit) {
 	let saved = loadOptions(config);
 	applyOptions(config, saved);
-	let draft, selected, prompt, remaining;
+	let draft, selected, prompt, deadline;
 	return { container: graphics.container, onShow, onKeyDown, onTick };
 
 	function onShow() {
@@ -110,14 +110,21 @@ function createOptions(graphics, config, resize, exit) {
 		exit(true);
 	}
 
-	function onKeyDown(stage, key) {
+	function previewExpired() {
+		// A background tab can receive input before its next animation frame.
+		return prompt === "keep" && performance.now() >= deadline;
+	}
+
+	function onKeyDown(stage, key, repeat) {
 		if (prompt) {
+			if (previewExpired()) return finish(false);
+			if (repeat) return;
 			if (key === Keys.KEY_N) return finish(false);
 			if (key !== Keys.KEY_Y) return;
 			if (prompt === "keep") return finish(true);
 			resize(draft.Resolution);
 			prompt = "keep";
-			remaining = 10000;
+			deadline = performance.now() + 10000;
 		} else if (key === Keys.ESCAPE) {
 			return exit(false);
 		} else if (key === Keys.ENTER) {
@@ -137,10 +144,8 @@ function createOptions(graphics, config, resize, exit) {
 		draw();
 	}
 
-	function onTick(stage, seconds) {
-		if (prompt !== "keep") return;
-		remaining -= seconds * 1000;
-		if (remaining <= 0) finish(false);
+	function onTick() {
+		if (previewExpired()) finish(false);
 	}
 }
 
