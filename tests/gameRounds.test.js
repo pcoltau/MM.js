@@ -5,16 +5,16 @@ const assert = require("node:assert/strict");
 const loadGameData = require("./loadGameData");
 
 // Drive the actual cannon, shot, stats and shop controllers on flat terrain.
-function match(rounds = 2, order = 1) {
+function match(rounds = 2, order = 1, fading = false, noWind = true, fixture = {}) {
 	const { catalogue, load, context } = loadGameData();
 	for (const file of ["lib/keyboard-codes", "colors", "global", "gameFCannon", "gameEndShot",
 		"gameShowStats", "gameShopTransactions", "gameShop", "game"]) load(file + ".js");
 	const state = { signs: [], shields: new Map(), exits: 0 };
-	const shop = { container: {}, draw(view) { state.view = view; } };
+	const shop = { container: {}, clear() { state.view = null; }, draw(view) { state.view = view; } };
 	const graphics = {
-		container: { addChild(child) { assert.equal(child, shop.container); } },
-		generateLand: () => Array(800).fill(300),
-		isGround: (x, y) => y >= 300,
+		container: { addChild(child) { assert.ok(child === shop.container || child === state.curtain); } },
+		generateLand: () => Array(800).fill(fixture.height ?? 300),
+		isGround: (x, y) => y >= (fixture.height ?? 300),
 		showRoundSign(n) { state.signs.push(n); },
 		updateOverviewAfterCurrentPlayerChange(p) { state.player = p; },
 		setTankShieldVisibility(color, visible) { state.shields.set(color, visible); },
@@ -33,18 +33,23 @@ function match(rounds = 2, order = 1) {
 		graphics[name] = () => {};
 	}
 	let alternate = false;
-	context.Math = Object.assign(Object.create(Math), { random: () => (alternate = !alternate) ? 0.3 : 0.7 });
+	context.Math = Object.assign(Object.create(Math), { random: fixture.random ?? (() => (alternate = !alternate) ? 0.3 : 0.7) });
 	context.createjs = { Shape: class {} };
 	context.putPixel = () => {};
+	graphics.updateWind = value => { state.wind = value; };
+	graphics.setTankArrowVisibility = (_, visible) => { state.arrow = visible; };
+	context.barAsShape = () => (state.curtain = {});
 	context.gameEngine.isKeyDown = {};
 	context.createGameGraphics = () => graphics;
 	context.createShopGraphics = () => shop;
 	const game = context.createGame(catalogue, () => state.exits++, null, null, {
-		FStartOrder: false, StartOrder: order, SoundOn: false, NoWind: true, FastShot: true
+		Fading: fading, FStartOrder: !!fixture.random, StartOrder: order, SoundOn: false, NoWind: noWind, FastShot: true
 	});
+	state.tick = ms => game.onTick(null, ms / 1000);
 	state.start = () => {
-		game.initGame(["Ace", "Bob"], { numRounds: rounds, winCon: 0 });
+		game.initGame(fixture.names ?? ["Ace", "Bob"], { numRounds: rounds, winCon: 0 });
 		game.onShow();
+		game.onVisible();
 	};
 	state.press = (...keys) => {
 		for (const key of keys) {
@@ -80,7 +85,8 @@ test("secondary stats lead to losers-first shopping and award income only once",
 	const m = match();
 	m.finishRound();
 	m.press("SPACE", "SPACE", "SPACE");
-	assert.match(m.stats.hintText, /visit shop/);
+	m.tick(4);
+	assert.match(m.stats.hintText, /previous statistics or ESC to continue game/);
 	m.press("ESCAPE");
 	assert.equal(m.shop.visible, true);
 	assert.equal(m.view.player.name, "Ace");
@@ -144,7 +150,7 @@ test("shield bends a projectile and selling it clears the next round's shield", 
 test("final statistics skip shopping and a second match starts fresh", () => {
 	const m = match(1);
 	m.finishRound();
-	assert.match(m.stats.hintText, /return to menu/);
+	assert.match(m.stats.hintText, /next statistics or ESC to continue game/);
 	m.press("ESCAPE");
 	assert.equal(m.exits, 1);
 	assert.equal(m.shop.visible, false);
@@ -180,4 +186,112 @@ test("damaged armour carries into the second shop and a repair survives into rou
 	m.press("ESCAPE");
 	assert.equal(m.exits, 1);
 	assert.equal(m.shop.visible, false);
+});
+
+test("random order swaps the existing two players twice even when Bob wins", () => {
+	const m = match(2, 3);
+	m.finishRound();
+	assert.equal(m.stats.roundRows[0].name, "Bob");
+	m.press("ESCAPE");
+	assert.equal(m.view.player.name, "Ace");
+	m.press("ESCAPE", "KEY_Y");
+	assert.equal(m.player.name, "Ace");
+});
+
+test("shop transitions swap at blackout and ignore input until fade-in completes", () => {
+	const m = match(2, 1, true);
+	m.finishRound();
+	m.press("ESCAPE");
+	m.tick(191);
+	assert.equal(m.shop.visible, false);
+	m.tick(1);
+	assert.equal(m.shop.visible, true);
+	m.press("ENTER", "ESCAPE", "KEY_Y");
+	assert.equal(m.view, null);
+	m.tick(252);
+	assert.equal(m.view.player.overallStats.profit, 4000);
+	assert.equal(m.curtain.alpha, 0);
+	assert.equal(m.shop.visible, true);
+	m.press("ESCAPE", "KEY_Y");
+	m.tick(192);
+	assert.equal(m.shop.visible, false);
+	assert.deepEqual(m.signs, [1]);
+	m.tick(252);
+	assert.deepEqual(m.signs, [1, 2]);
+	assert.equal(m.curtain.alpha, 0);
+});
+
+test("equal overall survival points share rank and put the later player first", () => {
+	const m = match();
+	m.player.overallStats.points = 1;
+	m.finishRound();
+	assert.deepEqual(Array.from(m.stats.overallRows, row => [row.name, row.rank]),
+		[["Bob", 1], ["Ace", 1]]);
+});
+
+test("ready arrow cycles at 50 ms hidden and 100 ms visible with frame remainder", () => {
+	const m = match();
+	m.press("ENTER");
+	m.tick(49);
+	assert.equal(m.arrow, false);
+	m.tick(1);
+	assert.equal(m.arrow, true);
+	m.tick(99);
+	assert.equal(m.arrow, true);
+	m.tick(1);
+	assert.equal(m.arrow, false);
+	m.tick(350);
+	assert.equal(m.arrow, true);
+});
+
+test("fine angle adjustments wrap only after passing the rounded boundary", () => {
+	const m = match();
+	m.press("ENTER", ...Array(45).fill("NUMPAD_6"));
+	assert.equal(Math.abs(Math.round(m.player.angle * 180 / Math.PI)), 0);
+	m.press("NUMPAD_6");
+	assert.equal(m.player.angle, Math.PI);
+	m.press("NUMPAD_4");
+	assert.equal(m.player.angle, 0);
+});
+
+test("the shop preserves the previous round's wind", () => {
+	const m = match(2, 1, false, false);
+	const initialWind = m.wind;
+	m.press("ENTER", "KEY_P");
+	assert.equal(m.wind, initialWind);
+	m.press("KEY_P");
+	assert.notEqual(m.wind, initialWind);
+	const wind = m.wind;
+	m.finishRound();
+	m.press("ESCAPE", "ESCAPE", "KEY_Y");
+	assert.equal(m.wind, wind);
+});
+
+test("vertical aim stays exactly vertical after coarse and fine inputs", () => {
+	const m = match();
+	m.press("ENTER", ...Array(11).fill("LEFT_ARROW"), "NUMPAD_4");
+	assert.equal(m.player.angle, Math.PI / 2);
+});
+
+test("initial shuffle moves players with their already assigned positions", () => {
+	// Three separated positions followed by three swaps of the first two players.
+	const samples = [0.1, 0.5, 0.9, 0.1, 0.5, 0.1, 0.5, 0.1, 0.5];
+	const m = match(2, 1, false, true, {
+		names: ["Ace", "Bob", "Cal"],
+		random() {
+			assert.ok(samples.length);
+			return samples.shift();
+		}
+	});
+	assert.equal(m.player.name, "Bob");
+	assert.equal(m.player.posX, 399);
+	assert.equal(samples.length, 0);
+});
+
+test("bottom-edge placement uses different offsets in SetupGame and SetNewRound", () => {
+	const m = match(2, 1, false, true, { height: 581 });
+	assert.equal(m.player.posY, 580);
+	m.finishRound();
+	m.press("ESCAPE", "ESCAPE", "KEY_Y");
+	assert.equal(m.player.posY, 579);
 });

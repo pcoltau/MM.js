@@ -6,7 +6,6 @@ function createGameSetup(onDone, onExit, assets, config) {
 	let gameSettings = null;
 	let currentPlayerIndex = 0;
 	let playerNames = [];
-	let lastSettings = null;
 
 	let mainContainer = new createjs.Container();
 
@@ -54,7 +53,6 @@ function createGameSetup(onDone, onExit, assets, config) {
 
 	function onSettingsDone(settings) {
 		gameSettings = settings;
-		lastSettings = settings;
 		currentState = SettingsStates.getPlayerNames;
         mainContainer.removeChild(settingsDialog.container);
         mainContainer.addChild(playerNamesDialog.container);
@@ -78,15 +76,13 @@ function createGameSetup(onDone, onExit, assets, config) {
 	        mainContainer.addChild(settingsDialog.container);
     	}
 		currentState = SettingsStates.setup;
-		gameSettings = null;
-		lastSettings = null;
 		currentPlayerIndex = 0;
 		playerNames = [];
         playerNamesDialog.setPlayerIndex(currentPlayerIndex)
-        settingsDialog.onShow();
+        settingsDialog.onShow(gameSettings);
 	}
 
 	function getSettings() {
-		return lastSettings;
+		return gameSettings;
 	}
 }

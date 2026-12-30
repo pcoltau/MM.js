@@ -41,6 +41,7 @@
 		}));
 		stage.addChild(screen.container);
 		screen.show(players, () => {
+			screen.hide();
 			outTextXY(stage, GameColors.WHITE, "Shop closed. Reload to restart.", 400, 300, "center");
 		});
 		gameEngine.onKeyDown = (stage, key) => {

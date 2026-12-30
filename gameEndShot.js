@@ -3,8 +3,8 @@
 function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, shots, wind, wepList, endingShotDone, options) {
 	let States = {FALLING: 0, EXPLODING: 1, SHOWING_COMMENT: 2, DONE: 3};
 
-	let milliSecondsBetweenFallMovement = 8;
-	let milliSecondsBetweenExplosionMovement = 10;
+	let milliSecondsBetweenFallMovement = 4;
+	let milliSecondsBetweenExplosionMovement = 4;
 	let timeCounter = 0;
 
 	let tankVx = 0;
@@ -126,13 +126,13 @@ function endShot(gameGraphics, landTop, currentPlayerIndex, pList, livePlayers, 
 		if (currentPlayer.posY >= landTop[Math.round(currentPlayer.posX)] - 2) {
 			return handleTankLanding(currentPlayer);
 		}
-		gameGraphics.updateTankPosition(currentPlayer.color, currentPlayer.posX, currentPlayer.posY);
+		gameGraphics.updateTankPosition(currentPlayer.color, Math.round(currentPlayer.posX), Math.round(currentPlayer.posY));
 		return null;
 	}
 
 	function handleTankLanding(currentPlayer) {
 		currentPlayer.posX = Math.round(currentPlayer.posX);
-		currentPlayer.posY = landTop[currentPlayer.posX] - 2;
+		currentPlayer.posY = Math.round(currentPlayer.posY);
 		gameGraphics.updateTankPosition(currentPlayer.color, currentPlayer.posX, currentPlayer.posY);
 		playSound(150, 5);
 		gameGraphics.setTankParachuteVisibility(currentPlayer.color, false);

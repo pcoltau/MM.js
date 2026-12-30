@@ -16,7 +16,7 @@ function fixture() {
 	const sounds = [];
 	const ui = { container: {}, draw(view) { this.view = view; }, sounds, players, exits: 0 };
 	const screen = context.createShopScreen(ui, transactions, (...args) => sounds.push(args));
-	screen.show(players, () => ui.exits++);
+	screen.show(players, () => { screen.hide(); ui.exits++; });
 	ui.press = (...keys) => {
 		for (const key of keys) {
 			assert.ok(context.Keys[key], key);
@@ -85,7 +85,9 @@ test("cycling players restores their purchases, resets focus and updates afforda
 test("validation consumes the dismissal key without switching players", () => {
 	const ui = fixture();
 	ui.press("SPACE", "ENTER");
-	assert.match(ui.view.message, /money/);
+	assert.equal(ui.view.message, null);
+	ui.press("END", "ENTER");
+	assert.equal(ui.view.message, "needs-armour");
 	assert.equal(ui.sounds.length, 0);
 	ui.press("SPACE");
 	assert.equal(ui.view.message, null);
@@ -131,4 +133,19 @@ test("all definitions have matching description types including special warheads
 	assert.equal(types.size, 15);
 	assert.equal(context.shopDescriptionType({ class: "missile", dam: 60, shots: 1 }), 13);
 	assert.equal(context.shopDescriptionType({ class: "missile", dam: 60, shots: 2 }), 11);
+});
+
+test("FilledMsg waits for a key before charging for an overflowing pack", () => {
+	const ui = fixture();
+	const p = ui.players[0];
+	ui.press("ENTER");
+	p.weaponList[1].ammo = 99;
+	ui.press("ENTER");
+	assert.equal(ui.view.message, "full");
+	assert.equal(p.overallStats.profit, 13500);
+	ui.press("ENTER");
+	assert.equal(ui.view.message, null);
+	assert.equal(p.overallStats.profit, 12000);
+	assert.equal(p.weaponList[1].ammo, 99);
+	assert.deepEqual(ui.sounds, [[450, 2], [450, 2]]);
 });

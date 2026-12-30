@@ -158,10 +158,10 @@ function createGameSetupSettingsDialog(assets, onDone, onExit, config) {
  		menuItems[index].textObj.text = newValue;
     }
 
-    function onShow() {
-		menuItems[0].value = defaultPlayers;
-		menuItems[1].value = defaultRounds;
-		menuItems[2].value = defaultWinCon;
+    function onShow(accepted) {
+		menuItems[0].value = accepted?.numPlayers ?? defaultPlayers;
+		menuItems[1].value = accepted?.numRounds ?? defaultRounds;
+		menuItems[2].value = accepted?.winCon ?? defaultWinCon;
 		for (let i = 0; i < menuItems.length; ++i) {
 			updateItemValue(i);
 		}

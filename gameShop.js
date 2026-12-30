@@ -3,19 +3,15 @@
 function createShopScreen(graphics, transactions, playSound = () => {}) {
 	const { shopEntries, getInventoryEntries, getPurchasePrice, getResalePrice,
 		buyItem, sellItem, canLeaveShop } = transactions;
-	const messages = {
-		"not-for-sale": "This item is not for sale.",
-		"insufficient-funds": "You do not have enough money.",
-		"full": "There is no room for another pack.",
-		"equal-or-better-armour": "You already have equal or better armour.",
-		"needs-armour": "You need armour first.",
-		"already-equipped": "You already have a magnetic shield.",
-		"no-repair-needed": "A repair kit would restore no armour.",
-		"not-owned": "You do not own this item.",
-		"permanent": "The standard mortar cannot be sold."
-	};
-	let players, current, onDone;
+	// PURCHASE.PAS only opens a modal for these three purchase failures.
+	const messages = ["full", "equal-or-better-armour", "needs-armour"];
+	let players, current, onDone, pendingPack;
 	let shop, inventory, buying, message, confirming;
+
+	function showFrame() {
+		graphics.clear();
+		graphics.container.visible = true;
+	}
 
 	function show(playerList, done) {
 		players = playerList;
@@ -31,6 +27,7 @@ function createShopScreen(graphics, transactions, playSound = () => {}) {
 
 	function selectPlayer(index) {
 		current = index;
+		pendingPack = null;
 		buying = true;
 		message = null;
 		confirming = false;
@@ -70,16 +67,25 @@ function createShopScreen(graphics, transactions, playSound = () => {}) {
 	}
 
 	function onKeyDown(stage, key) {
-		if (!graphics.container.visible) return;
+		if (!graphics.container.visible || !onDone) return;
 		if (message) {
 			message = null;
+			if (pendingPack) {
+				buyItem(players[current], pendingPack);
+				pendingPack = null;
+				playSound(450, 2);
+				refresh();
+				return;
+			}
 			draw();
 			return;
 		}
 		if (confirming) {
 			if (key === Keys.KEY_Y) {
 				const done = onDone;
-				hide();
+				onDone = null;
+				confirming = false;
+				draw();
 				done();
 			} else if (key === Keys.KEY_N || key === Keys.ESCAPE) {
 				confirming = false;
@@ -105,20 +111,25 @@ function createShopScreen(graphics, transactions, playSound = () => {}) {
 			case Keys.LEFT_ARROW: buying = true; break;
 			case Keys.RIGHT_ARROW: buying = false; break;
 			case Keys.ENTER: {
-				const action = buying ? buyItem : sellItem;
-				const result = action(player, list.rows[list.selected].entry);
+				const entry = list.rows[list.selected].entry;
+				const result = buying ? buyItem(player, entry, true) : sellItem(player, entry);
+				if (result.warning) {
+					pendingPack = entry;
+					message = result.warning;
+					break;
+				}
 				if (result.ok) {
 					playSound(450, 2);
 					refresh();
 					return;
 				}
-				message = messages[result.reason];
+				if (messages.includes(result.reason)) message = result.reason;
 				break;
 			}
 			case Keys.SPACE:
 			case Keys.ESCAPE:
 				if (!canLeaveShop(player)) {
-					message = "Buy armour or sell your magnetic shield first.";
+					message = "shield-without-armour";
 				} else if (key === Keys.SPACE) {
 					selectPlayer((current + 1) % players.length);
 					return;
@@ -131,5 +142,5 @@ function createShopScreen(graphics, transactions, playSound = () => {}) {
 		draw();
 	}
 
-	return { container: graphics.container, show, hide, onKeyDown };
+	return { container: graphics.container, showFrame, show, hide, onKeyDown };
 }
