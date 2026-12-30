@@ -22,6 +22,7 @@ function createRoundStatsScreen(gameGraphics) {
 	let animating = false;
 	let animationProgress = 1;
 	let onDone = null;
+	let exitHint;
 
 	return {
 		onShow: onShow,
@@ -32,7 +33,8 @@ function createRoundStatsScreen(gameGraphics) {
 		getRoundOrder: getRoundOrder
 	};
 
-	function show(statsPlayers, round, winConIndex, economyFactor, onExit) {
+	function show(statsPlayers, round, winConIndex, economyFactor, onExit, finalRound) {
+		exitHint = finalRound ? "return to menu" : "visit shop";
 		players = statsPlayers || [];
 		roundNumber = round || 1;
 		winCon = (winConIndex || 0) + 1;
@@ -285,7 +287,7 @@ function createRoundStatsScreen(gameGraphics) {
 		return {
 			roundTitle: "S T A T I S T I C S   F O R   R O U N D   " + roundNumber,
 			overallTitle: "O V E R A L L   S T A T I S T I C S",
-			hintText: "Press space for next statistics or ESC to continue game.",
+			hintText: "Press space for next statistics or ESC to " + exitHint + ".",
 			roundRows: buildPrimaryRows(true),
 			overallRows: buildPrimaryRows(false)
 		};
@@ -295,7 +297,7 @@ function createRoundStatsScreen(gameGraphics) {
 		return {
 			roundTitle: "S T A T I S T I C S   F O R   R O U N D   " + roundNumber,
 			overallTitle: "O V E R A L L   S T A T I S T I C S",
-			hintText: "Press space for previous statistics or ESC to continue game.",
+			hintText: "Press space for previous statistics or ESC to " + exitHint + ".",
 			roundRows: buildSecondaryRows(true, progress),
 			overallRows: buildSecondaryRows(false, progress)
 		};

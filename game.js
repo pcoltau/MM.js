@@ -22,7 +22,8 @@ function createGame(catalogue, onExit, assets, context, config) {
 		SELECTING_WEAPON: 3,
 		CANNON_FIRED: 4,
 		ENDING_SHOT: 5,
-		SHOW_ROUND_STATS: 6
+		SHOW_ROUND_STATS: 6,
+		SHOP: 7
 	} 
 	let currentState = States.SHOW_ROUND_NUMBER;
 
@@ -48,7 +49,13 @@ function createGame(catalogue, onExit, assets, context, config) {
 		landSmooth: landSmooth,
 		landComplex: landComplex
 	});
-	let roundStatsScreen = createRoundStatsScreen(gameGraphics);
+	const roundStatsScreen = createRoundStatsScreen(gameGraphics);
+	const shop = createShopScreen(
+		createShopGraphics(assets, catalogue.typeList),
+		createShopTransactions(catalogue),
+		soundOn ? playGameSound : undefined
+	);
+	gameGraphics.container.addChild(shop.container);
 
 	return {
 		container: gameGraphics.container,
@@ -98,6 +105,9 @@ function createGame(catalogue, onExit, assets, context, config) {
 				handleSelectingWeapon(currentPlayer, key);
 				break;
 			}
+			case States.SHOP:
+				shop.onKeyDown(stage, key);
+				break;
 			case States.SHOW_ROUND_STATS: {
 				roundStatsScreen.onKeyDown(stage, key);
 				break;
@@ -287,6 +297,11 @@ function createGame(catalogue, onExit, assets, context, config) {
 
 	function initGame(playerNames, settings) {
 		setSettings(settings);
+		currentState = States.SHOW_ROUND_NUMBER;
+		shop.hide();
+		for (const player of pList) {
+			gameGraphics.setTankVisibility(player.color, false);
+		}
 		currentRound = 1;
 		pList = [];
 		for (let i = 0; i < playerNames.length; ++i) {
@@ -315,54 +330,8 @@ function createGame(catalogue, onExit, assets, context, config) {
 			weaponList: [
 				{ammo: -1, weaponIndex: 0},
 				{ammo: 5, weaponIndex: 1},
-				{ammo: 5, weaponIndex: 3}, // 3-38 are for test!
-				{ammo: 5, weaponIndex: 4},
-				{ammo: 5, weaponIndex: 5},
-				{ammo: 5, weaponIndex: 6},
-				{ammo: 5, weaponIndex: 7},
-				{ammo: 5, weaponIndex: 8},
-				{ammo: 5, weaponIndex: 9},
-				{ammo: 5, weaponIndex: 10},
-				{ammo: 5, weaponIndex: 11},
-				{ammo: 5, weaponIndex: 12},
-				{ammo: 5, weaponIndex: 13},
-				{ammo: 5, weaponIndex: 14},
-				{ammo: 5, weaponIndex: 15},
-				{ammo: 5, weaponIndex: 16},
-				{ammo: 5, weaponIndex: 17},
-				{ammo: 5, weaponIndex: 18},
-				{ammo: 5, weaponIndex: 19},
-				{ammo: 5, weaponIndex: 20},
-				{ammo: 5, weaponIndex: 21},
-				{ammo: 5, weaponIndex: 22},
-				{ammo: 5, weaponIndex: 23},
-				{ammo: 5, weaponIndex: 24},
-				{ammo: 5, weaponIndex: 25},
-				{ammo: 5, weaponIndex: 26},
-				{ammo: 5, weaponIndex: 27},
-				{ammo: 5, weaponIndex: 28},
-				{ammo: 5, weaponIndex: 29},
-				{ammo: 5, weaponIndex: 30},
-				{ammo: 5, weaponIndex: 31},
-				{ammo: 5, weaponIndex: 32},
-				{ammo: 5, weaponIndex: 33},
-				{ammo: 5, weaponIndex: 34},
-				{ammo: 5, weaponIndex: 35},
-				{ammo: 5, weaponIndex: 36},
-				{ammo: 5, weaponIndex: 37},
-				{ammo: 5, weaponIndex: 38},
-				{ammo: 1, weaponIndex: 2}],
-			currentWep: 0,
-			roundStats: { // .Stats[1] in MM
-				shots: 0,
-				headshots: 0,
-				misses: 0,
-				damage: 0,
-				kills: 0,
-				profit: 0,
-				points: 0,
-				place: 1
-			},
+				{ammo: 1, weaponIndex: 2}
+			],
 			overallStats: { // .Stats[2] in MM
 				shots: 0,
 				headshots: 0,
@@ -436,9 +405,7 @@ function createGame(catalogue, onExit, assets, context, config) {
 	function showAllTanks() {
 		for (let i = 0; i < pList.length; ++i) {
 			gameGraphics.setCannonAngle(pList[i]);
-			if (pList[i].shield) {
-				gameGraphics.setTankShieldVisibility(pList[i].color, true);
-			}
+			gameGraphics.setTankShieldVisibility(pList[i].color, pList[i].shield);
 			gameGraphics.setTankVisibility(pList[i].color, true);
 		}		
 	}
@@ -466,16 +433,21 @@ function createGame(catalogue, onExit, assets, context, config) {
 
 	function showRoundStats() {
 		currentState = States.SHOW_ROUND_STATS;
-		roundStatsScreen.show(pList, currentRound, gameSettings.winCon, economyFactor, onRoundStatsDone);
+		roundStatsScreen.show(pList, currentRound, gameSettings.winCon, economyFactor, onRoundStatsDone, currentRound >= gameSettings.numRounds);
 	}
 
 	function onRoundStatsDone() {
 		roundStatsScreen.hide();
-		applyStartOrder();
 		if (currentRound >= gameSettings.numRounds) {
 			onExit();
 			return;
 		}
+		applyStartOrder();
+		currentState = States.SHOP;
+		shop.show(pList, onShopDone);
+	}
+
+	function onShopDone() {
 		currentRound++;
 		resetPlayersForNewRound();
 		currentState = States.SHOW_ROUND_NUMBER;
@@ -519,10 +491,7 @@ function createGame(catalogue, onExit, assets, context, config) {
 	function initializePlayerForRound(player) {
 		player.power = 500;
 		player.maxPower = 1000;
-		player.armour = 0;
-		player.armourment = ArmourTypes.NoArmour;
-		player.parachutes = 8;
-		player.shield = false;
+		player.currentWep = 0;
 		player.angle = Math.PI / 4;
 		player.roundStats = {
 			shots: 0,
@@ -544,19 +513,8 @@ function createGame(catalogue, onExit, assets, context, config) {
 
 		// determine top and bottom index of weapons list
 		let maxWeaponIndex = player.weaponList.length - 1;
-		let diff = Math.min(2, Math.round(itemCount / 2.0));
-		selectedWeaponTopIndex = selectedWeaponIndex - diff;
-		selectedWeaponBottomIndex = selectedWeaponIndex + diff;
-		if (selectedWeaponTopIndex < 0)
-		{
-			selectedWeaponTopIndex = 0;
-			selectedWeaponBottomIndex = itemCount - 1;
-		}
-		if (selectedWeaponBottomIndex > maxWeaponIndex)
-		{
-			selectedWeaponTopIndex = maxWeaponIndex - itemCount + 1;
-			selectedWeaponBottomIndex = maxWeaponIndex;
-		}
+		selectedWeaponTopIndex = Math.max(0, Math.min(selectedWeaponIndex - 2, maxWeaponIndex - itemCount + 1));
+		selectedWeaponBottomIndex = selectedWeaponTopIndex + itemCount - 1;
 		gameGraphics.updateWeaponsContainer(player, wepList, selectedWeaponTopIndex, selectedWeaponBottomIndex, selectedWeaponIndex);
 	}
 
