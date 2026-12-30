@@ -19,7 +19,8 @@ function playShotSound(hz, durationMs) {
 	playShotSound.nextTime = stop;
 }
 
-function createGame(wepList, onExit, assets, context, config) {
+function createGame(catalogue, onExit, assets, context, config) {
+	const { wepList } = catalogue;
 	let soundOn = getConfigBool(config, "SoundOn", true);
 	let noWind = getConfigBool(config, "NoWind", false);
 	let shouldShufflePlayers = getConfigBool(config, "FStartOrder", true); // FRoundRandom in MM
