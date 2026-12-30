@@ -87,16 +87,18 @@ test("Escape quits from Options highlight without fading and only fresh input re
 		await Promise.resolve();
 		app.key(27, true);
 		assert.equal(app.ticks.length, 0);
-		app.up(27);
 		app.key(13);
 		assert.equal(app.ticks.length, 1);
 		app.tick();
 		app.tick();
 		app.key(13, true);
+		app.key(27, true);
+		app.up(27);
 		assert.equal(app.game.currentTransition, "running");
 		assert.equal(app.game.currentState, "menuObj");
 		assert.equal(app.game.fadingEnabled, false);
-		app.up(13);
+		// On the last restart, simulate releasing Enter in another window.
+		if (cycle === 0) app.up(13);
 	}
 	app.key(13);
 	assert.equal(app.game.nextState, "gameSetupObj");
