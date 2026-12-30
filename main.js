@@ -59,7 +59,7 @@ gameEngine.onInit = function onInit(stage, assets, context) {
         game.menuObj = createMenu(onSelectMainMenuItem, assets);
         game.aboutObj = createAbout(onExitAbout, assets);
         game.gameSetupObj = createGameSetup(onGameSetupDone, onExitGameSetup, assets, configList);
-        game.gameObj = createGame(wepList, onExitGame, assets, context, configList);
+        game.gameObj = createGame({ wepList, itemList, typeList }, onExitGame, assets, context, configList);
 
         function onSelectMainMenuItem(menuItemIndex) {
             switch (menuItemIndex) {

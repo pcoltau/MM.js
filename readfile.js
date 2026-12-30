@@ -25,6 +25,10 @@ function readEncodedFile(file) {
 			item = {};
 		}
 	}
+	// The last record may have no trailing separator.
+	if (Object.keys(item).length > 0) {
+		resultList.push(item);
+	}
 	return resultList;
 }
 

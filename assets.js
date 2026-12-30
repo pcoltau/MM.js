@@ -3,15 +3,15 @@
 gameEngine.assets = [{
     id: "wep",
     type: "binary",
-    src: "data/wep.etx"
+    src: "data/WEP.ETX"
 }, {
     id: "type",
     type: "binary",
-    src: "data/type.etx"
+    src: "data/TYPE.ETX"
 }, {
     id: "item",
     type: "binary",
-    src: "data/item.etx"
+    src: "data/ITEM.ETX"
 }, {
     id: "config",
     type: "text",
@@ -40,6 +40,18 @@ gameEngine.assets = [{
 }, {
     id: "weplist.pcx",
     src: "gfx/weplist.png"
+}, {
+    id: "item01.pcx",
+    src: "gfx/item01.png"
+}, {
+    id: "item02.pcx",
+    src: "gfx/item02.png"
+}, {
+    id: "item03.pcx",
+    src: "gfx/item03.png"
+}, {
+    id: "item04.pcx",
+    src: "gfx/item04.png"
 }, {
     id: "wep01.pcx",
     src: "gfx/wep01.png"

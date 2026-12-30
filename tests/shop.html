@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mortar Mayhem shop preview</title>
+	<base href="../">
+	<link rel="stylesheet" href="style.css">
+	<script src="lib/createjs-2015.11.26.min.js"></script>
+	<script src="lib/keyboard-codes.js"></script>
+	<script src="lib/game-engine.js"></script>
+	<script src="colors.js"></script>
+	<script src="global.js"></script>
+	<script src="assets.js"></script>
+	<script src="drawing.js"></script>
+	<script src="readfile.js"></script>
+	<script src="gameShopTransactions.js"></script>
+	<script src="gameSound.js"></script>
+	<script src="gameShopGraphics.js"></script>
+	<script src="gameShop.js"></script>
+</head>
+<body>
+	<canvas id="mm-canvas"></canvas>
+	<script>
+	"use strict";
+	// Standalone fixture for testing the shop before the between-round transition.
+	gameEngine.onTick = () => {};
+	gameEngine.onInit = (stage, assets) => {
+		const catalogue = {
+			wepList: readEncodedFile(assets.getResult("wep", true)),
+			itemList: readEncodedFile(assets.getResult("item", true)),
+			typeList: readEncodedTypeFile(assets.getResult("type", true))
+		};
+		const soundOn = getConfigBool(readConfigFile(assets.getResult("config")), "SoundOn", true);
+		const graphics = createShopGraphics(assets, catalogue.typeList);
+		const screen = createShopScreen(graphics, createShopTransactions(catalogue), soundOn ? playGameSound : undefined);
+		const players = ["Vega", "Orion"].map((name, i) => ({
+			name, color: i ? GameColors.LIGHTRED : GameColors.GREEN,
+			overallStats: { profit: i ? 1000 : 12500 },
+			weaponList: [{ weaponIndex: 0, ammo: -1 }, { weaponIndex: 1, ammo: 5 }, { weaponIndex: 2, ammo: 1 }],
+			currentWep: 0, armourment: i ? 0 : 1, armour: i ? 0 : 150, shield: false, parachutes: i ? 0 : 2
+		}));
+		stage.addChild(screen.container);
+		screen.show(players, () => {
+			outTextXY(stage, GameColors.WHITE, "Shop closed. Reload to restart.", 400, 300, "center");
+		});
+		gameEngine.onKeyDown = (stage, key) => {
+			if (soundOn) enableGameAudio();
+			screen.onKeyDown(stage, key);
+		};
+	};
+	</script>
+</body>
+</html>
