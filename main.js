@@ -1,6 +1,7 @@
 "use strict";
 
 let Transitions = {
+    stopped: "stopped",
     fadeIn: "fadeIn",
     running: "running",
     fadeOut: "fadeOut",
@@ -52,6 +53,15 @@ gameEngine.onInit = function onInit(stage, assets, context) {
 
     createGameObjects(assets);
 
+    game.restart = function restart() {
+        stage.removeAllChildren();
+        createGameObjects(assets);
+        game.currentState = "menuObj";
+        game.currentTransition = Transitions.preFadeIn;
+        game.fadingLayer.alpha = game.fadingEnabled ? 1 : 0;
+        stage.addChild(game.menuObj.container, game.fadingLayer);
+    };
+
     if (game.currentState) {
         // <begin> FOR TESTING:
         if (game.currentState === "gameObj") {
@@ -102,7 +112,7 @@ gameEngine.onInit = function onInit(stage, assets, context) {
                     break;
                 case 3: // Exit
                     game.currentTransition = Transitions.fadeOut;
-                    // TODO: Figure out what to do when exiting
+                    game.nextState = "quit";
                     break;
             }
         }
@@ -133,6 +143,20 @@ gameEngine.onInit = function onInit(stage, assets, context) {
 gameEngine.onTick = function onTick(stage, deltaInSeconds) {
     // The ticker starts before the asset loader calls onInit.
     if (!game.fadingLayer) return;
+
+    if (game.nextState === "quit") {
+        if (game.fadingEnabled) {
+            game.fadingLayer.alpha += deltaInSeconds * 1000 / FADE_OUT_MS;
+            if (game.fadingLayer.alpha < 1) return;
+        }
+        game.currentTransition = Transitions.stopped;
+        game.currentState = game.nextState = null;
+        stage.removeAllChildren();
+        stage.addChild(createFarewell());
+        stopGameAudio();
+        gameEngine.stop(game.restart);
+        return;
+    }
 
     function enterRunning() {
         game.currentTransition = Transitions.running;

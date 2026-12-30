@@ -8,7 +8,7 @@ Mortar Mayhem v1.0, DOSBox 0.74-3, 30000 cycles, frameskip 0. The external morta
 
 ### Observed with stock catalogues
 
-- **Startup and menu.** The default playfield was 640x480. Setup opened with 4 players, 15 rounds and Survival. Escape from setup returned to the menu. About showed the v1.0 credits and Turbo Pascal quotation. Space dismissed it. Escape at the main menu terminated the game under DOSBox with `-exit`. The DOS farewell text was not captured.
+- **Startup and menu.** The default playfield was 640x480. Setup opened with 4 players, 15 rounds and Survival. Escape from setup returned to the menu. About showed the v1.0 credits and Turbo Pascal quotation. Space dismissed it. Escape at the main menu terminated the game under DOSBox with `-exit`. The Quit check below captured the farewell with the DOS shell left open.
 - **Options.** Gameplay defaults were Losers first, Random first round, Rich, wind Off, Tank color tracers, Fast shot On, 1.2 sec. comment delay and pass turn On. Land generator showed 35 segments and Hilly. Audio/Video showed sound On, fading On and 640x480. Enter applied changes. The test used Wealth, wind On and fading Off. The first-round selector displayed By Playernumber after Right, yet the saved FStartOrder was still true. Repeating the change in the separate fixture and reopening Options showed Random again. Preserve this behaviour as approved below.
 - **Setup persistence.** After a completed two-player, three-round match, setup reopened at 2 and 3. The file still contained 4 and 15. Typing a, hyphen, b, period and 1 produced `ab.1`. Extended DOS letters were not exercised.
 - **HUD and controls.** Round 1 showed 500/1000 power and 45 degrees. Combining coarse and fine increases produced 526 and 50 degrees. Tab showed Mortar 99, Large Mortar 5 and Missile 1 with description and image. Page Up from Mortar selected a purchased GM x-1 with three rounds and a guidance bar. P passed the turn.
@@ -122,11 +122,18 @@ Preserve the following cases. Changing any of them requires a new decision. Sour
 
 ## Whole-game findings
 
-### Missing paths
+### Main menu and Quit
 
-| Original | MM.js |
-| --- | --- |
-| PROGRAM.PAS main loop, MENU.PAS ShowMenu, ABOUT.PAS ShowAbout | Menu wrapping and About text and dismissal correspond. Quit only requests a fade in main.js. Escape in menu.js does nothing. Pascal selects Quit and displays exit text. The Options screen is documented above. |
+In DOSBox 0.74-3, selecting Quit with Up and Enter and pressing Escape with Options highlighted both returned to DOS without confirmation. MENU.PAS selects choice 4 on Escape. PROGRAM.PAS calls FadeOut(1), closes graphics and prints these lines in gray at the upper left on black.
+
+```text
+Thank you for playing Mortar Mayhem v1.0
+Official website: http://mortar.address.com
+```
+
+MM.js uses the 192 ms fade from IMG_FADE.PAS when enabled. This duration comes from the source, without a wall-clock measurement in DOSBox. The browser approximates the DOS font with monospace text scaled to the current canvas. After a blank line, a dim restart hint replaces the shell prompt. The game stops its ticker and closes audio. A fresh key restarts at Start Game with applied options intact. The player can close the tab manually.
+
+Browser verification covered both exit paths, Enter and Space restarts, and reopening Options to confirm Fading screens stayed Off. tests/quit.test.js checks fade timing, the final frame, audio shutdown, held keys and repeated restarts.
 
 ### Gameplay differences
 
